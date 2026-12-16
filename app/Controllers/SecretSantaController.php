@@ -11,9 +11,11 @@ use App\Models\SecretSantaPreference;
 use App\Models\SecretSantaAssignment;
 use App\Models\SecretSantaMessage;
 use App\Models\User;
+use App\Models\EmailTemplate;
 use App\Services\SecretSantaService;
 use App\Services\AuditService;
 use App\Services\NotificationService;
+use App\Services\MailService;
 
 final class SecretSantaController extends Controller
 {
@@ -244,7 +246,8 @@ final class SecretSantaController extends Controller
         $id = (new SecretSantaEvent())->insert($data);
         AuditService::log('secret_santa.event_created', null, 'event', null, $data['name']);
 
-        set_flash('success', 'Secret Santa event created.');
+        $notified = $this->maybeNotifyAllEmployees($data, (int) $id);
+        set_flash('success', 'Secret Santa event created.' . ($notified ? ' Announcement email sent to all active employees.' : ''));
         $this->redirect('/admin/secret-santa');
     }
 
@@ -282,8 +285,61 @@ final class SecretSantaController extends Controller
         $model->update((int) $event['id'], $data);
         AuditService::log('secret_santa.event_updated', null, 'event', $event['name'], $data['name']);
 
-        set_flash('success', 'Event updated.');
+        $notified = $this->maybeNotifyAllEmployees($data, (int) $event['id']);
+        set_flash('success', 'Event updated.' . ($notified ? ' Announcement email sent to all active employees.' : ''));
         $this->redirect('/admin/secret-santa');
+    }
+
+    /**
+     * Admin-triggered, explicit-per-save announcement: ticking "Email all
+     * employees" on the event form sends it immediately, only when the
+     * event is (or is being set to) Active. It is never automatic on a
+     * status change alone, so routine edits to an already-active event
+     * (budget, rules, etc.) don't re-spam everyone unless the admin
+     * deliberately ticks the box again.
+     */
+    private function maybeNotifyAllEmployees(array $data, int $eventId): bool
+    {
+        if ($this->input('notify_employees') !== '1' || $data['status'] !== 'active') {
+            return false;
+        }
+
+        $event = $data;
+        $event['id'] = $eventId;
+
+        $activeUsers = (new User())->where('status', 'active');
+        $userIds = array_map('intval', array_column($activeUsers, 'id'));
+        if (empty($userIds)) {
+            return false;
+        }
+
+        NotificationService::notifyMany(
+            $userIds,
+            'secret_santa_announcement',
+            '🎁 ' . $event['name'] . ' is open — join now!',
+            'Registration closes ' . format_date($event['registration_deadline']) . '.',
+            '/secret-santa'
+        );
+
+        if (setting('email_notifications_enabled', true)) {
+            $template = (new EmailTemplate())->findBySlug('secret_santa_announcement');
+            if ($template && $template['is_active']) {
+                $vars = [
+                    'event_name' => $event['name'],
+                    'registration_deadline' => format_date($event['registration_deadline']),
+                    'gift_exchange_date' => format_date($event['gift_exchange_date']),
+                    'min_budget' => '₹' . number_format((float) $event['min_budget']),
+                    'max_budget' => '₹' . number_format((float) $event['max_budget']),
+                ];
+                $rendered = (new EmailTemplate())->render($template, $vars);
+                foreach ($activeUsers as $user) {
+                    MailService::queue($user['official_email'], $rendered['subject'], $rendered['body_html'], 'secret_santa_announcement');
+                }
+            }
+        }
+
+        AuditService::log('secret_santa.announcement_sent', null, 'event', null, (string) $eventId);
+        return true;
     }
 
     private function collectEventInput(): array
