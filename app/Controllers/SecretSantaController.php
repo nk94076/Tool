@@ -56,12 +56,15 @@ final class SecretSantaController extends Controller
         $userId = (int) Auth::id();
         $event = (new SecretSantaEvent())->activeEvent();
 
+        // registration_deadline is shown to employees as a target date, but
+        // is not itself an automatic cutoff — the admin is the one who
+        // decides registration is closed, via the explicit "Close
+        // Registration" action (which flips status away from 'active').
+        // Without this, joining would start failing the instant the clock
+        // passes midnight on the deadline date, even if the admin wants a
+        // bit of slack for stragglers before formally closing it.
         if (!$event || !in_array($event['status'], ['active'], true)) {
             set_flash('error', 'There is no open Secret Santa registration right now.');
-            $this->redirect('/secret-santa');
-        }
-        if (strtotime($event['registration_deadline']) < time()) {
-            set_flash('error', 'The registration deadline has passed.');
             $this->redirect('/secret-santa');
         }
 
