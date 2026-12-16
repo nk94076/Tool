@@ -76,6 +76,7 @@ $isSuperAdmin = !empty($currentUser['is_super_admin']);
                   <div class="dropdown">
                     <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-three-dots"></i></button>
                     <ul class="dropdown-menu dropdown-menu-end">
+                      <li><a class="dropdown-item" href="/admin/secret-santa/<?= $event['id'] ?>/participants">View Participants</a></li>
                       <?php if ($event['status'] === 'active' && can('secret_santa.manage')): ?>
                         <li>
                           <form method="post" action="/admin/secret-santa/<?= $event['id'] ?>/close-registration">
@@ -123,7 +124,7 @@ $isSuperAdmin = !empty($currentUser['is_super_admin']);
               </div>
               <div class="event-meta-item">
                 <i class="bi bi-people"></i>
-                <div><p class="label mb-0">Participants</p><p class="value mb-0"><?= (int) $event['participant_count'] ?></p></div>
+                <div><p class="label mb-0">Participants</p><p class="value mb-0"><a href="/admin/secret-santa/<?= $event['id'] ?>/participants"><?= (int) $event['participant_count'] ?> &rsaquo;</a></p></div>
               </div>
             </div>
           </div>

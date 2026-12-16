@@ -62,6 +62,7 @@ $router->post('/secret-santa/opt-in', 'SecretSantaController@optIn', $auth);
 $router->post('/secret-santa/opt-out', 'SecretSantaController@optOut', $auth);
 $router->post('/secret-santa/preferences', 'SecretSantaController@updatePreferences', $auth);
 $router->get('/secret-santa/wishlist', 'SecretSantaController@recipientWishlist', $auth);
+$router->post('/secret-santa/reveal', 'SecretSantaController@reveal', $auth);
 $router->post('/secret-santa/message', 'SecretSantaController@sendMessage', $auth);
 $router->get('/secret-santa/inbox', 'SecretSantaController@inbox', $auth);
 
@@ -116,6 +117,7 @@ $router->get('/admin/secret-santa', 'SecretSantaController@adminIndex', $perm('s
 $router->get('/admin/secret-santa/create', 'SecretSantaController@adminCreate', $perm('secret_santa.manage'));
 $router->post('/admin/secret-santa', 'SecretSantaController@adminStore', $perm('secret_santa.manage'));
 $router->get('/admin/secret-santa/{id}/edit', 'SecretSantaController@adminEdit', $perm('secret_santa.manage'));
+$router->get('/admin/secret-santa/{id}/participants', 'SecretSantaController@adminParticipants', $perm('secret_santa.manage'));
 $router->post('/admin/secret-santa/{id}/edit', 'SecretSantaController@adminUpdate', $perm('secret_santa.manage'));
 $router->post('/admin/secret-santa/{id}/close-registration', 'SecretSantaController@adminCloseRegistration', $perm('secret_santa.manage'));
 $router->post('/admin/secret-santa/{id}/generate-matching', 'SecretSantaController@adminGenerateMatching', $perm('secret_santa.manage'));
