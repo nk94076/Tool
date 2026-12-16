@@ -15,7 +15,7 @@ final class SettingsController extends Controller
     ];
     private const INTEGER_KEYS = [
         'otp_expiry_minutes', 'otp_resend_cooldown_seconds', 'otp_max_attempts',
-        'default_secret_santa_min_budget', 'default_secret_santa_max_budget',
+        'default_secret_santa_min_budget',
     ];
 
     public function index(): void

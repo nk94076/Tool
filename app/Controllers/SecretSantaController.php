@@ -328,8 +328,7 @@ final class SecretSantaController extends Controller
                     'event_name' => $event['name'],
                     'registration_deadline' => format_date($event['registration_deadline']),
                     'gift_exchange_date' => format_date($event['gift_exchange_date']),
-                    'min_budget' => '₹' . number_format((float) $event['min_budget']),
-                    'max_budget' => '₹' . number_format((float) $event['max_budget']),
+                    'budget' => '₹' . number_format((float) $event['min_budget']),
                 ];
                 $rendered = (new EmailTemplate())->render($template, $vars);
                 foreach ($activeUsers as $user) {
@@ -351,7 +350,6 @@ final class SecretSantaController extends Controller
             'registration_deadline' => $this->input('registration_deadline', ''),
             'gift_exchange_date' => $this->input('gift_exchange_date', ''),
             'min_budget' => (float) $this->input('min_budget', 0),
-            'max_budget' => (float) $this->input('max_budget', 0),
             'rules' => trim((string) $this->input('rules', '')) ?: null,
             'allow_inactive_employees' => $this->input('allow_inactive_employees') === '1' ? 1 : 0,
             'avoid_previous_year_pairing' => $this->input('avoid_previous_year_pairing', '1') === '1' ? 1 : 0,
@@ -369,9 +367,6 @@ final class SecretSantaController extends Controller
             $errors[] = 'Registration deadline and gift exchange date are required.';
         } elseif (strtotime($data['registration_deadline']) > strtotime($data['gift_exchange_date'])) {
             $errors[] = 'Registration deadline must be before the gift exchange date.';
-        }
-        if ($data['max_budget'] < $data['min_budget']) {
-            $errors[] = 'Maximum budget must be greater than or equal to minimum budget.';
         }
         return $errors;
     }
@@ -413,6 +408,30 @@ final class SecretSantaController extends Controller
             set_flash('error', $e->getMessage());
         }
 
+        $this->redirect('/admin/secret-santa');
+    }
+
+    /**
+     * Permanently removes an event and (via ON DELETE CASCADE) everything
+     * tied to it: participants, assignments and messages. Available for
+     * any status, since a stray draft/test event or a mistaken duplicate
+     * needs a way out, not just super-admin cleanup. Gift preferences are
+     * per-user, not per-event, so they're unaffected.
+     */
+    public function adminDelete(array $params): void
+    {
+        $this->requireLogin();
+        $this->verifyCsrf();
+        $model = new SecretSantaEvent();
+        $event = $model->find((int) $params['id']);
+        if (!$event) {
+            (new \App\Core\Router())->abort(404);
+        }
+
+        $model->delete((int) $event['id']);
+        AuditService::log('secret_santa.event_deleted', null, 'event', $event['name'], null);
+
+        set_flash('success', 'Event deleted.');
         $this->redirect('/admin/secret-santa');
     }
 

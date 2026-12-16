@@ -51,7 +51,7 @@ $isSuperAdmin = !empty($currentUser['is_super_admin']);
 
 <div id="eventsList">
   <?php foreach ($events as $event): $theme = $themeFor($event['status']);
-    $hasMoreActions = in_array($event['status'], ['active', 'registration_closed', 'matched', 'completed'], true) && (can('secret_santa.manage') || $isSuperAdmin);
+    $hasMoreActions = can('secret_santa.manage') || $isSuperAdmin;
   ?>
     <div class="card event-card mb-3" data-name="<?= e(mb_strtolower($event['name'] . ' ' . $event['event_year'])) ?>" data-status="<?= e($event['status']) ?>">
       <div class="card-body">
@@ -93,6 +93,16 @@ $isSuperAdmin = !empty($currentUser['is_super_admin']);
                       <?php if (in_array($event['status'], ['matched', 'completed'], true) && $isSuperAdmin): ?>
                         <li><a class="dropdown-item text-danger" href="/admin/secret-santa/<?= $event['id'] ?>/reveal">Emergency Reveal</a></li>
                       <?php endif; ?>
+                      <?php if (can('secret_santa.manage')): ?>
+                        <?php $deleteConfirm = in_array($event['status'], ['matched', 'completed'], true)
+                          ? 'This event has been matched — deleting it permanently erases all Secret Santa assignments and messages for it. This cannot be undone. Continue?'
+                          : 'Delete this Secret Santa event? This cannot be undone.'; ?>
+                        <li>
+                          <form method="post" action="/admin/secret-santa/<?= $event['id'] ?>/delete" onsubmit="return confirm('<?= e($deleteConfirm) ?>');">
+                            <?= $csrfField ?><button type="submit" class="dropdown-item text-danger">Delete Event</button>
+                          </form>
+                        </li>
+                      <?php endif; ?>
                     </ul>
                   </div>
                 <?php endif; ?>
@@ -109,7 +119,7 @@ $isSuperAdmin = !empty($currentUser['is_super_admin']);
               </div>
               <div class="event-meta-item">
                 <i class="bi bi-coin"></i>
-                <div><p class="label mb-0">Budget</p><p class="value mb-0">₹<?= number_format((float) $event['min_budget']) ?> – ₹<?= number_format((float) $event['max_budget']) ?></p></div>
+                <div><p class="label mb-0">Budget</p><p class="value mb-0">₹<?= number_format((float) $event['min_budget']) ?></p></div>
               </div>
               <div class="event-meta-item">
                 <i class="bi bi-people"></i>
