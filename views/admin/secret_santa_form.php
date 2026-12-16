@@ -61,6 +61,13 @@
         <input class="form-check-input" type="checkbox" name="avoid_previous_year_pairing" value="1" id="avoidPrev" <?= ($event['avoid_previous_year_pairing'] ?? 1) ? 'checked' : '' ?>>
         <label class="form-check-label small" for="avoidPrev">Avoid repeating last year's pairing</label>
       </div>
+      <div class="col-12">
+        <div class="form-check p-3 rounded-3" style="background:var(--brand-tint);border:1px dashed #c9bdfb;">
+          <input class="form-check-input" type="checkbox" name="notify_employees" value="1" id="notifyEmployees">
+          <label class="form-check-label small fw-semibold" for="notifyEmployees"><i class="bi bi-envelope-paper me-1"></i>Email &amp; notify all active employees now</label>
+          <p class="text-muted small mb-0 mt-1">Only sends when Status is <strong>Active</strong> &mdash; sends immediately on save, every time this box is checked (so routine edits won't re-send unless you tick it again).</p>
+        </div>
+      </div>
     </div>
   </div>
   <div class="text-end">
