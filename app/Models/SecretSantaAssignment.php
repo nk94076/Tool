@@ -34,7 +34,7 @@ final class SecretSantaAssignment extends Model
     public function recipientFor(int $eventId, int $santaUserId): ?array
     {
         $stmt = $this->db()->prepare(
-            "SELECT a.id AS assignment_id, u.id AS recipient_id, u.full_name AS recipient_name,
+            "SELECT a.id AS assignment_id, a.santa_revealed_at, u.id AS recipient_id, u.full_name AS recipient_name,
                     ep.profile_photo_path, ep.department_id, d.name AS department_name, ds.name AS designation_name
              FROM secret_santa_assignments a
              INNER JOIN users u ON u.id = a.recipient_user_id
@@ -46,6 +46,14 @@ final class SecretSantaAssignment extends Model
         $stmt->execute(['e' => $eventId, 's' => $santaUserId]);
         $row = $stmt->fetch();
         return $row ?: null;
+    }
+
+    public function markSantaRevealed(int $assignmentId): void
+    {
+        $stmt = $this->db()->prepare(
+            "UPDATE secret_santa_assignments SET santa_revealed_at = NOW() WHERE id = :id AND santa_revealed_at IS NULL"
+        );
+        $stmt->execute(['id' => $assignmentId]);
     }
 
     /**

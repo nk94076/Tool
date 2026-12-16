@@ -39,14 +39,43 @@ final class SecretSantaController extends Controller
             }
         }
 
+        // Until the employee presses Reveal, nothing about their recipient is
+        // rendered into the page at all — only that a match exists.
+        $revealed = $myRecipient && !empty($myRecipient['santa_revealed_at']);
+        $playReveal = $revealed && $this->input('reveal') === '1';
+
         $this->view('employee/secret_santa', [
             'title' => 'Secret Santa',
             'event' => $event,
             'participant' => $participant,
             'myRecipient' => $myRecipient,
+            'revealed' => $revealed,
+            'playReveal' => $playReveal,
+            'decoyNames' => $playReveal ? (new SecretSantaParticipant())->optedInNames((int) $event['id'], $userId) : [],
+            'recipientPrefs' => $revealed ? (new SecretSantaPreference())->findForUser((int) $myRecipient['recipient_id']) : null,
             'preferences' => $preferences,
-            'messages' => $myRecipient ? (new SecretSantaMessage())->forSender((int) $myRecipient['assignment_id']) : [],
+            'messages' => $revealed ? (new SecretSantaMessage())->forSender((int) $myRecipient['assignment_id']) : [],
         ]);
+    }
+
+    public function reveal(): void
+    {
+        $this->requireLogin();
+        $this->verifyCsrf();
+        $userId = (int) Auth::id();
+        $event = (new SecretSantaEvent())->activeEvent();
+        if (!$event || $event['status'] !== 'matched') {
+            $this->redirect('/secret-santa');
+        }
+
+        $assignments = new SecretSantaAssignment();
+        $recipient = $assignments->recipientFor((int) $event['id'], $userId);
+        if (!$recipient) {
+            (new \App\Core\Router())->abort(403);
+        }
+
+        $assignments->markSantaRevealed((int) $recipient['assignment_id']);
+        $this->redirect('/secret-santa?reveal=1');
     }
 
     public function optIn(): void
@@ -224,6 +253,26 @@ final class SecretSantaController extends Controller
         $this->view('admin/secret_santa_index', [
             'title' => 'Secret Santa Events',
             'events' => $events,
+        ]);
+    }
+
+    /**
+     * Who joined and their gift preferences, for Admin and Super Admin.
+     * The santa/recipient mapping is intentionally NOT shown here — that
+     * stays behind the Super Admin's password-protected Emergency Reveal.
+     */
+    public function adminParticipants(array $params): void
+    {
+        $this->requireLogin();
+        $event = (new SecretSantaEvent())->find((int) $params['id']);
+        if (!$event) {
+            (new \App\Core\Router())->abort(404);
+        }
+
+        $this->view('admin/secret_santa_participants', [
+            'title' => 'Participants · ' . $event['name'],
+            'event' => $event,
+            'participants' => (new SecretSantaParticipant())->forEventWithDetails((int) $event['id']),
         ]);
     }
 
