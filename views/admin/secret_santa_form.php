@@ -34,12 +34,8 @@
         <input type="date" name="gift_exchange_date" class="form-control" value="<?= e($event['gift_exchange_date'] ?? '') ?>" required>
       </div>
       <div class="col-md-6">
-        <label class="form-label small">Minimum Budget</label>
+        <label class="form-label small">Budget (₹)</label>
         <input type="number" name="min_budget" class="form-control" value="<?= e((string) ($event['min_budget'] ?? setting('default_secret_santa_min_budget', 500))) ?>">
-      </div>
-      <div class="col-md-6">
-        <label class="form-label small">Maximum Budget</label>
-        <input type="number" name="max_budget" class="form-control" value="<?= e((string) ($event['max_budget'] ?? setting('default_secret_santa_max_budget', 1500))) ?>">
       </div>
       <div class="col-12">
         <label class="form-label small">Participant Rules</label>

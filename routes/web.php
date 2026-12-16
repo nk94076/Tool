@@ -119,5 +119,6 @@ $router->get('/admin/secret-santa/{id}/edit', 'SecretSantaController@adminEdit',
 $router->post('/admin/secret-santa/{id}/edit', 'SecretSantaController@adminUpdate', $perm('secret_santa.manage'));
 $router->post('/admin/secret-santa/{id}/close-registration', 'SecretSantaController@adminCloseRegistration', $perm('secret_santa.manage'));
 $router->post('/admin/secret-santa/{id}/generate-matching', 'SecretSantaController@adminGenerateMatching', $perm('secret_santa.manage'));
+$router->post('/admin/secret-santa/{id}/delete', 'SecretSantaController@adminDelete', $perm('secret_santa.manage'));
 $router->get('/admin/secret-santa/{id}/reveal', 'SecretSantaController@adminEmergencyRevealForm', $superAdmin);
 $router->post('/admin/secret-santa/{id}/reveal', 'SecretSantaController@adminEmergencyReveal', $superAdmin);

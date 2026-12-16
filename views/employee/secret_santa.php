@@ -27,7 +27,7 @@
         <p class="text-muted small mb-0">
           Registration closes <?= format_date($event['registration_deadline']) ?> &middot;
           Gift exchange on <?= format_date($event['gift_exchange_date']) ?> &middot;
-          Budget: ₹<?= number_format((float) $event['min_budget']) ?> - ₹<?= number_format((float) $event['max_budget']) ?>
+          Budget: ₹<?= number_format((float) $event['min_budget']) ?>
         </p>
         <div>
           <?php if ($event['status'] === 'active'): ?>

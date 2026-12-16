@@ -84,12 +84,8 @@
     <div class="card-head-x"><i class="bi bi-gift text-primary"></i> Secret Santa Defaults</div>
     <div class="card-body-x p-3 row g-3">
       <div class="col-md-4">
-        <label class="form-label small fw-semibold">Default Minimum Budget</label>
+        <label class="form-label small fw-semibold">Default Budget (₹)</label>
         <input type="number" name="default_secret_santa_min_budget" class="form-control" value="<?= e((string) ($settings['default_secret_santa_min_budget'] ?? 500)) ?>">
-      </div>
-      <div class="col-md-4">
-        <label class="form-label small fw-semibold">Default Maximum Budget</label>
-        <input type="number" name="default_secret_santa_max_budget" class="form-control" value="<?= e((string) ($settings['default_secret_santa_max_budget'] ?? 1500)) ?>">
       </div>
     </div>
   </div>
