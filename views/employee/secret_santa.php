@@ -123,11 +123,33 @@
     </div>
   <?php elseif ($event['status'] === 'matched' && $participant && $participant['opted_in']): ?>
     <div class="alert alert-secondary small">Matching has been generated. Refresh shortly if your recipient isn't showing yet.</div>
+  <?php elseif ($event['status'] === 'matched'): ?>
+    <div class="santa-status-note"><i class="bi bi-info-circle"></i>Matching is done for this event. You didn't join this one &mdash; see you next time!</div>
+  <?php elseif ($event['status'] === 'registration_closed'): ?>
+    <div class="santa-status-note">
+      <i class="bi bi-hourglass-split"></i>
+      <?= $participant && $participant['opted_in'] ? "Registration is closed and you're in! Matching will be announced soon." : 'Registration for this event is closed.' ?>
+    </div>
   <?php endif; ?>
 
-  <div class="text-end mb-3">
-    <a href="/secret-santa/inbox" class="small"><i class="bi bi-envelope me-1"></i>Check your Secret Santa inbox</a>
-  </div>
+  <?php if ($hasSecretSanta): ?>
+    <div class="card santa-secret-card mb-3">
+      <div class="card-body d-flex align-items-center gap-3 flex-wrap">
+        <span class="santa-secret-ic" aria-hidden="true">🤫</span>
+        <div class="flex-grow-1" style="min-width:200px">
+          <h3 class="h6 fw-bold mb-1">Someone is your Secret Santa!</h3>
+          <p class="text-muted small mb-0">A teammate has been picked to surprise you on <?= format_date($event['gift_exchange_date']) ?>. Keep your gift preferences up to date so they know what you'd love.</p>
+        </div>
+        <a href="/secret-santa/inbox" class="btn btn-sm btn-outline-primary text-nowrap">
+          <i class="bi bi-envelope-heart me-1"></i>Messages from your Santa<?php if ($unreadFromSanta): ?> <span class="badge rounded-pill bg-danger ms-1"><?= $unreadFromSanta ?></span><?php endif; ?>
+        </a>
+      </div>
+    </div>
+  <?php else: ?>
+    <div class="text-end mb-3">
+      <a href="/secret-santa/inbox" class="small"><i class="bi bi-envelope me-1"></i>Check your Secret Santa inbox</a>
+    </div>
+  <?php endif; ?>
 
   <?php
   $prefKeys = ['things_i_like', 'things_i_dislike', 'favourite_categories', 'favourite_colours', 'preferred_brands', 'wishlist', 'budget_preference', 'additional_note'];

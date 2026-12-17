@@ -11,18 +11,16 @@ final class SecretSantaEvent extends Model
 
     /**
      * The one event employee-facing pages (join, opt-out, matching view,
-     * messages) operate on. Prioritizes an open-for-registration event
-     * over an older one that's already closed/matched/completed, instead
-     * of just whichever has the highest id — otherwise creating a second
-     * event (a test, or next year's) while an older one is still matched
-     * would silently shadow the newer, actually-open registration (or
-     * vice versa) for every employee, with no obvious cause.
+     * messages) operate on: an event open for registration if there is
+     * one, otherwise the most recently created one. Ranking the other
+     * statuses against each other (e.g. closed above matched) lets a
+     * leftover older event hide the one that was actually just matched.
      */
     public function activeEvent(): ?array
     {
         $stmt = $this->db()->query(
             "SELECT * FROM secret_santa_events WHERE status IN ('active','registration_closed','matched','completed')
-             ORDER BY FIELD(status, 'active', 'registration_closed', 'matched', 'completed'), id DESC LIMIT 1"
+             ORDER BY (status = 'active') DESC, id DESC LIMIT 1"
         );
         $row = $stmt->fetch();
         return $row ?: null;

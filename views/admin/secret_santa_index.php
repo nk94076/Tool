@@ -63,6 +63,9 @@ $isSuperAdmin = !empty($currentUser['is_super_admin']);
                 <div class="d-flex align-items-center gap-2 flex-wrap">
                   <h3 class="h6 fw-bold mb-0"><?= e($event['name']) ?></h3>
                   <span class="status-tag" style="background:<?= $theme['bg'] ?>;color:<?= $theme['fg'] ?>"><?= e($theme['label']) ?></span>
+                  <?php if ((int) $event['id'] === $liveEventId): ?>
+                    <span class="status-tag" style="background:var(--brand-tint);color:var(--brand-dark)" title="This is the event employees currently see on their Secret Santa page"><i class="bi bi-eye me-1"></i>Shown to employees</span>
+                  <?php endif; ?>
                 </div>
                 <?php if (!empty($event['description'])): ?>
                   <p class="text-muted small mb-0 mt-1"><?= e($event['description']) ?></p>
