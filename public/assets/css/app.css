@@ -782,3 +782,10 @@ a:hover { color: var(--brand-dark); }
 .employment-ended-note { display:flex; gap:.75rem; align-items:flex-start; padding:.85rem 1rem; border-radius:12px; background:var(--red-tint); color:var(--red); border:1px solid rgba(220,38,38,.25); }
 .employment-ended-note > i { font-size:1.35rem; line-height:1; margin-top:.1rem; }
 .employment-ended-note .small { color:inherit; opacity:.85; }
+
+/* Admin dashboard: manual re-send of today's wishes */
+.celebration-resend { display:flex; gap:1rem; align-items:center; justify-content:space-between; flex-wrap:wrap; padding:.9rem 1.1rem; border-radius:14px; background:var(--card-bg); border:1px dashed rgba(99,102,241,.35); }
+
+/* Secret Santa fixed pairs (Super Admin) */
+.fixed-pair-list { display:flex; flex-direction:column; gap:.5rem; }
+.fixed-pair-row { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; padding:.6rem .8rem; border-radius:10px; background:var(--bg); border:1px solid rgba(0,0,0,.06); }

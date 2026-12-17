@@ -116,6 +116,7 @@ $router->get('/admin/announcements', 'AnnouncementController@index', $perm('anno
 $router->post('/admin/announcements', 'AnnouncementController@store', $perm('announcements.manage'));
 $router->post('/admin/announcements/{id}/delete', 'AnnouncementController@delete', $perm('announcements.manage'));
 
+$router->post('/admin/celebrations/send-today', 'CelebrationController@sendToday', $superAdmin);
 $router->get('/admin/secret-santa', 'SecretSantaController@adminIndex', $perm('secret_santa.manage'));
 $router->get('/admin/secret-santa/create', 'SecretSantaController@adminCreate', $perm('secret_santa.manage'));
 $router->post('/admin/secret-santa', 'SecretSantaController@adminStore', $perm('secret_santa.manage'));
@@ -125,5 +126,8 @@ $router->post('/admin/secret-santa/{id}/edit', 'SecretSantaController@adminUpdat
 $router->post('/admin/secret-santa/{id}/close-registration', 'SecretSantaController@adminCloseRegistration', $perm('secret_santa.manage'));
 $router->post('/admin/secret-santa/{id}/generate-matching', 'SecretSantaController@adminGenerateMatching', $perm('secret_santa.manage'));
 $router->post('/admin/secret-santa/{id}/delete', 'SecretSantaController@adminDelete', $perm('secret_santa.manage'));
+$router->post('/admin/secret-santa/{id}/fixed-pairs', 'SecretSantaController@adminAddFixedPair', $superAdmin);
+$router->post('/admin/secret-santa/{id}/fixed-pairs/{pairId}/delete', 'SecretSantaController@adminRemoveFixedPair', $superAdmin);
+$router->post('/admin/secret-santa/{id}/regenerate-matching', 'SecretSantaController@adminRegenerateMatching', $superAdmin);
 $router->get('/admin/secret-santa/{id}/reveal', 'SecretSantaController@adminEmergencyRevealForm', $superAdmin);
 $router->post('/admin/secret-santa/{id}/reveal', 'SecretSantaController@adminEmergencyReveal', $superAdmin);

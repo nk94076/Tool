@@ -119,6 +119,19 @@
   </div>
 </div>
 
+<?php if (!empty($currentUser['is_super_admin']) && (!empty($todaysBirthdays) || !empty($todaysAnniversaries))): ?>
+  <div class="celebration-resend mb-4">
+    <div>
+      <div class="fw-semibold"><i class="bi bi-send-check me-1"></i>Didn't everyone get today's wishes?</div>
+      <div class="small text-muted">Wishes go out automatically at 6:15 AM. If a birthday or joining date was added later, send them now. Anyone already wished today won't get a second email.</div>
+    </div>
+    <form method="post" action="/admin/celebrations/send-today" class="m-0" onsubmit="return confirm('Send any missing birthday and work anniversary wishes for today?');">
+      <?= $csrfField ?>
+      <button type="submit" class="btn btn-primary btn-sm text-nowrap"><i class="bi bi-send me-1"></i>Send today's wishes now</button>
+    </form>
+  </div>
+<?php endif; ?>
+
 <div class="card">
   <div class="card-head-x d-flex justify-content-between align-items-center">
     <span><i class="bi bi-calendar-event text-primary"></i> Upcoming Events</span>
