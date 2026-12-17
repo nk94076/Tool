@@ -479,6 +479,7 @@ final class SecretSantaController extends Controller
                     'registration_deadline' => format_date($event['registration_deadline']),
                     'gift_exchange_date' => format_date($event['gift_exchange_date']),
                     'budget' => '₹' . number_format((float) $event['min_budget']),
+                    'login_url' => url('/login'),
                 ];
                 $rendered = (new EmailTemplate())->render($template, $vars);
                 foreach ($activeUsers as $user) {
