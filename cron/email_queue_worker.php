@@ -12,30 +12,11 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../config/bootstrap.php';
 
-use App\Models\EmailQueue;
-use App\Services\MailService;
+use App\Services\EmailQueueService;
 
-$queue = new EmailQueue();
-$batch = $queue->pendingBatch(50);
-
-$sent = 0;
-$failed = 0;
-
-foreach ($batch as $job) {
-    $queue->markProcessing((int) $job['id']);
-    if (MailService::isBlockedRecipient($job['recipient_email'])) {
-        $queue->markSkipped((int) $job['id'], 'Skipped: recipient is no longer an active employee.');
-        $failed++;
-        continue;
-    }
-    $ok = MailService::sendRaw($job['recipient_email'], $job['subject'], $job['body_html'], $job['template_slug']);
-    if ($ok) {
-        $queue->markSent((int) $job['id']);
-        $sent++;
-    } else {
-        $queue->markFailed((int) $job['id'], 'SMTP send failed, see email_logs for details.');
-        $failed++;
-    }
+$r = EmailQueueService::drain(50);
+if ($r === null) {
+    echo "[" . date('Y-m-d H:i:s') . "] Email queue is busy with another runner, skipping.\n";
+    exit(0);
 }
-
-echo "[" . date('Y-m-d H:i:s') . "] Email queue processed: $sent sent, $failed failed, " . count($batch) . " total.\n";
+echo "[" . date('Y-m-d H:i:s') . "] Email queue processed: {$r['sent']} sent, {$r['failed']} failed, {$r['skipped']} skipped.\n";
