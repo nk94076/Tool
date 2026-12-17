@@ -164,6 +164,7 @@ final class EmployeeController extends Controller
             'profile' => $profile,
             'departments' => (new Department())->activeList(),
             'designations' => (new Designation())->activeList(),
+            'managers' => (new User())->managerOptions($userId),
         ]);
     }
 
@@ -217,6 +218,11 @@ final class EmployeeController extends Controller
             if ($newData[$intField] !== null) {
                 $newData[$intField] = (int) $newData[$intField];
             }
+        }
+
+        if ($newData['reporting_manager_id'] !== null && !$this->isValidManager($newData['reporting_manager_id'], $userId)) {
+            set_flash('error', 'Please choose a valid reporting manager.');
+            $this->redirect('/admin/employees/' . $userId . '/edit');
         }
 
         // Field-level audit trail: log only what actually changed.
@@ -352,5 +358,14 @@ final class EmployeeController extends Controller
             set_flash('error', "The Super Admin account cannot be $action.");
             $this->redirect('/admin/employees/' . $userId);
         }
+    }
+
+    private function isValidManager(int $managerId, int $userId): bool
+    {
+        if ($managerId === $userId) {
+            return false;
+        }
+        $manager = (new User())->find($managerId);
+        return $manager !== null && $manager['status'] === 'active';
     }
 }
