@@ -55,6 +55,74 @@ $isMatched = in_array($event['status'], ['matched', 'completed'], true);
   <?php endif; ?>
 </div>
 
+<?php if ($isSuperAdmin && in_array($event['status'], ['draft', 'active', 'registration_closed', 'matched'], true)): ?>
+  <div class="card mb-3" id="fixed-pairs">
+    <div class="card-head-x d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <span><i class="bi bi-link-45deg text-primary"></i> Fixed Pairs <span class="badge text-bg-light border ms-1">Super Admin only</span></span>
+      <?php if ($event['status'] === 'matched'): ?>
+        <form method="post" action="/admin/secret-santa/<?= $event['id'] ?>/regenerate-matching" class="m-0"
+              onsubmit="return confirm('Redo the whole matching with the fixed pairs? Everyone gets a new recipient, anonymous messages sent so far are deleted, and everyone has to press Reveal again.');">
+          <?= $csrfField ?>
+          <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-shuffle me-1"></i>Redo matching</button>
+        </form>
+      <?php endif; ?>
+    </div>
+    <div class="card-body-x p-3">
+      <p class="small text-muted mb-3">Decide in advance that someone must be a particular person's Secret Santa. Everyone else is matched at random. Only you can see this list.</p>
+
+      <?php if (!empty($fixedPairs)): ?>
+        <div class="fixed-pair-list mb-3">
+          <?php foreach ($fixedPairs as $fp): ?>
+            <?php $applied = ($currentPairs[(int) $fp['santa_user_id']] ?? null) === (int) $fp['recipient_user_id']; ?>
+            <div class="fixed-pair-row">
+              <span class="fw-semibold"><?= e($fp['santa_name']) ?></span>
+              <span class="text-muted small">is Secret Santa for</span>
+              <i class="bi bi-arrow-right text-primary"></i>
+              <span class="fw-semibold"><?= e($fp['recipient_name']) ?></span>
+              <?php if ($currentPairs !== []): ?>
+                <?php if ($applied): ?>
+                  <span class="badge text-bg-success"><i class="bi bi-check2 me-1"></i>In current matching</span>
+                <?php else: ?>
+                  <span class="badge text-bg-warning"><i class="bi bi-exclamation-triangle me-1"></i>Not applied yet. Redo matching</span>
+                <?php endif; ?>
+              <?php endif; ?>
+              <form method="post" action="/admin/secret-santa/<?= $event['id'] ?>/fixed-pairs/<?= (int) $fp['id'] ?>/delete" class="ms-auto m-0">
+                <?= $csrfField ?>
+                <button type="submit" class="btn btn-sm btn-link text-danger p-0" title="Remove"><i class="bi bi-x-circle"></i></button>
+              </form>
+            </div>
+          <?php endforeach; ?>
+        </div>
+      <?php endif; ?>
+
+      <?php if (count($joined) >= 2): ?>
+        <form method="post" action="/admin/secret-santa/<?= $event['id'] ?>/fixed-pairs" class="row g-2 align-items-end">
+          <?= $csrfField ?>
+          <div class="col-md-5">
+            <label class="form-label small mb-1">Secret Santa</label>
+            <select name="santa_user_id" class="form-select form-select-sm" required>
+              <option value="">Choose who gives the gift</option>
+              <?php foreach ($joined as $p): ?><option value="<?= (int) $p['user_id'] ?>"><?= e($p['full_name']) ?></option><?php endforeach; ?>
+            </select>
+          </div>
+          <div class="col-md-5">
+            <label class="form-label small mb-1">Gifts to</label>
+            <select name="recipient_user_id" class="form-select form-select-sm" required>
+              <option value="">Choose who receives it</option>
+              <?php foreach ($joined as $p): ?><option value="<?= (int) $p['user_id'] ?>"><?= e($p['full_name']) ?></option><?php endforeach; ?>
+            </select>
+          </div>
+          <div class="col-md-2 d-grid">
+            <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg me-1"></i>Add pair</button>
+          </div>
+        </form>
+      <?php else: ?>
+        <p class="small text-muted mb-0">At least two people need to join before you can fix a pair.</p>
+      <?php endif; ?>
+    </div>
+  </div>
+<?php endif; ?>
+
 <?php if (empty($participants)): ?>
   <div class="card">
     <div class="empty-state-lg">

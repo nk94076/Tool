@@ -120,4 +120,31 @@ final class SecretSantaAssignment extends Model
         );
         $stmt->execute(['y' => $eventYear, 'e' => $eventId]);
     }
+
+    /** Remove an event's matching (and its history rows) so it can be redone. */
+    public function clearForEvent(int $eventId, int $eventYear): void
+    {
+        $stmt = $this->db()->prepare(
+            "DELETE h FROM secret_santa_history h
+             INNER JOIN secret_santa_assignments a
+                 ON a.santa_user_id = h.santa_user_id AND a.recipient_user_id = h.recipient_user_id
+             WHERE a.event_id = :e AND h.event_year = :y"
+        );
+        $stmt->execute(['e' => $eventId, 'y' => $eventYear]);
+        // Messages go with their assignment via ON DELETE CASCADE.
+        $stmt = $this->db()->prepare('DELETE FROM secret_santa_assignments WHERE event_id = :e');
+        $stmt->execute(['e' => $eventId]);
+    }
+
+    /** santa_user_id => recipient_user_id for the event (Super Admin checks only). */
+    public function pairMap(int $eventId): array
+    {
+        $stmt = $this->db()->prepare('SELECT santa_user_id, recipient_user_id FROM secret_santa_assignments WHERE event_id = :e');
+        $stmt->execute(['e' => $eventId]);
+        $map = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $map[(int) $row['santa_user_id']] = (int) $row['recipient_user_id'];
+        }
+        return $map;
+    }
 }
