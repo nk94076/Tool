@@ -245,7 +245,10 @@ final class AuthController extends Controller
         }
 
         if ($user['status'] === 'inactive') {
-            set_flash('error', 'Your account has been deactivated. Please contact the Super Admin.');
+            $employment = (new EmployeeProfile())->findByUser((int) $user['id'])['employment_status'] ?? null;
+            set_flash('error', User::employmentEnded($employment)
+                ? 'Your employment with Adhook has ended, so portal access is closed. Please contact HR if this is a mistake.'
+                : 'Your account has been deactivated. Please contact the Super Admin.');
             $this->redirect('/login');
         }
 

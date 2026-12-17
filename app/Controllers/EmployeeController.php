@@ -234,6 +234,7 @@ final class EmployeeController extends Controller
         }
 
         $profileModel->update((int) $profile['id'], $newData);
+        $this->syncAccessWithEmployment($user, $profile['employment_status'] ?? null, $newData['employment_status']);
 
         $fullName = trim((string) $this->input('full_name', $user['full_name']));
         if ($fullName !== $user['full_name']) {
@@ -303,6 +304,11 @@ final class EmployeeController extends Controller
         $this->verifyCsrf();
         $userId = (int) $params['id'];
         $this->guardSuperAdminAccount($userId, 'activated');
+        $profile = (new EmployeeProfile())->findByUser($userId);
+        if (User::employmentEnded($profile['employment_status'] ?? null)) {
+            set_flash('error', 'This employee is marked as ' . ucfirst((string) $profile['employment_status']) . '. Change the Employment Status in Edit first.');
+            $this->redirect('/admin/employees/' . $userId);
+        }
         (new User())->update($userId, ['status' => 'active']);
         AuditService::log('user.activated', $userId);
         set_flash('success', 'Employee activated.');
@@ -367,5 +373,29 @@ final class EmployeeController extends Controller
         }
         $manager = (new User())->find($managerId);
         return $manager !== null && $manager['status'] === 'active';
+    }
+
+    /**
+     * Resigned or terminated employees lose portal access straight away
+     * (Auth re-checks status on every request, so open sessions end too).
+     * Moving them back to Active or On Leave restores access, but only when
+     * the account was closed by this rule, not by a separate deactivation.
+     */
+    private function syncAccessWithEmployment(array $user, ?string $oldStatus, ?string $newStatus): void
+    {
+        if ((int) $user['is_super_admin'] === 1 || $user['deleted_at'] !== null) {
+            return;
+        }
+        $userId = (int) $user['id'];
+        $wasEnded = User::employmentEnded($oldStatus);
+        $isEnded = User::employmentEnded($newStatus);
+
+        if ($isEnded && $user['status'] !== 'inactive') {
+            (new User())->update($userId, ['status' => 'inactive']);
+            AuditService::log('user.access_closed_employment_ended', $userId, 'status', $user['status'], 'inactive');
+        } elseif ($wasEnded && !$isEnded && $user['status'] === 'inactive') {
+            (new User())->update($userId, ['status' => 'active']);
+            AuditService::log('user.access_restored_employment_resumed', $userId, 'status', 'inactive', 'active');
+        }
     }
 }

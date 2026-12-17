@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\Notification;
+use App\Models\User;
 
 final class NotificationService
 {
@@ -13,6 +14,10 @@ final class NotificationService
      */
     public static function notify(int $userId, string $type, string $title, ?string $body = null, ?string $url = null, bool $push = true): int
     {
+        // Resigned, terminated or deactivated employees get nothing.
+        if ((new User())->deliverableIds([$userId]) === []) {
+            return 0;
+        }
         $id = (new Notification())->insert([
             'user_id' => $userId,
             'type' => $type,
@@ -30,6 +35,7 @@ final class NotificationService
 
     public static function notifyMany(array $userIds, string $type, string $title, ?string $body = null, ?string $url = null, bool $push = true): void
     {
+        $userIds = (new User())->deliverableIds($userIds);
         foreach ($userIds as $userId) {
             self::notify($userId, $type, $title, $body, $url, false);
         }

@@ -104,7 +104,13 @@ $profilePillClass = fn(string $status) => match ($status) {
             </td>
             <td><?php if (!empty($emp['department_name'])): ?><span class="dept-pill"><?= e($emp['department_name']) ?></span><?php else: ?>&mdash;<?php endif; ?></td>
             <td class="small"><?= e($emp['designation_name'] ?? '-') ?></td>
-            <td><span class="status-dot-pill <?= $statusPillClass($emp['status']) ?>"><span class="dot"></span><?= e(ucfirst(str_replace('_', ' ', $emp['status']))) ?></span></td>
+            <td>
+              <?php if (App\Models\User::employmentEnded($emp['employment_status'] ?? null)): ?>
+                <span class="status-dot-pill badge-status-inactive"><span class="dot"></span><?= e(ucfirst($emp['employment_status'])) ?></span>
+              <?php else: ?>
+                <span class="status-dot-pill <?= $statusPillClass($emp['status']) ?>"><span class="dot"></span><?= e(ucfirst(str_replace('_', ' ', $emp['status']))) ?></span>
+              <?php endif; ?>
+            </td>
             <td><span class="status-dot-pill <?= $profilePillClass($emp['profile_status']) ?>"><?= e(str_replace('_', ' ', $emp['profile_status'])) ?></span></td>
             <td class="text-end">
               <div class="dropdown">
@@ -138,7 +144,11 @@ $profilePillClass = fn(string $status) => match ($status) {
               <div class="emp-row-email"><?= e($emp['designation_name'] ?? '-') ?> &middot; <?= e($emp['department_name'] ?? '-') ?></div>
             </div>
           </div>
-          <span class="status-dot-pill <?= $statusPillClass($emp['status']) ?>"><span class="dot"></span><?= e(ucfirst($emp['status'])) ?></span>
+          <?php if (App\Models\User::employmentEnded($emp['employment_status'] ?? null)): ?>
+            <span class="status-dot-pill badge-status-inactive"><span class="dot"></span><?= e(ucfirst($emp['employment_status'])) ?></span>
+          <?php else: ?>
+            <span class="status-dot-pill <?= $statusPillClass($emp['status']) ?>"><span class="dot"></span><?= e(ucfirst($emp['status'])) ?></span>
+          <?php endif; ?>
         </div>
       </a>
     <?php endforeach; ?>

@@ -19,6 +19,10 @@ $statusTheme = [
 ];
 $accountStatus = $statusTheme[$user['status']] ?? ['label' => ucfirst($user['status']), 'bg' => 'rgba(255,255,255,.14)'];
 
+$employmentStatus = (string) ($profile['employment_status'] ?? 'active');
+$employmentEnded = App\Models\User::employmentEnded($employmentStatus);
+$employmentLabel = ucwords(str_replace('_', ' ', $employmentStatus));
+
 $hasSecondaryActions = !$isSuperAdmin && (
     (($profile['is_locked'] ?? 0) && can('employees.unlock')) ||
     (!($profile['is_locked'] ?? 0) && can('employees.lock')) ||
@@ -66,6 +70,16 @@ $hasSecondaryActions = !$isSuperAdmin && (
   <?php endif; ?>
 </div>
 
+<?php if ($employmentEnded): ?>
+  <div class="employment-ended-note mb-3">
+    <i class="bi bi-person-x-fill"></i>
+    <div>
+      <strong><?= e($user['full_name']) ?> is marked as <?= e($employmentLabel) ?>.</strong>
+      <div class="small">Portal login is blocked, and no emails, notifications or push alerts are sent to this employee. To restore access, change the Employment Status in Edit.</div>
+    </div>
+  </div>
+<?php endif; ?>
+
 <div class="profile-hero mb-3">
   <div class="profile-hero-photo-wrap">
     <?php if (!empty($profile['profile_photo_path'])): ?>
@@ -80,7 +94,11 @@ $hasSecondaryActions = !$isSuperAdmin && (
     <p class="profile-hero-role"><?= e($profile['designation_name'] ?? '-') ?></p>
     <div class="d-flex flex-wrap gap-2 mt-2">
       <?php if (!empty($profile['department_name'])): ?><span class="profile-dept-pill"><i class="bi bi-building"></i><?= e($profile['department_name']) ?></span><?php endif; ?>
-      <span class="profile-dept-pill" style="background:<?= $accountStatus['bg'] ?>"><?= e($accountStatus['label']) ?></span>
+      <?php if ($employmentEnded): ?>
+        <span class="profile-dept-pill" style="background:rgba(220,38,38,.45)"><i class="bi bi-person-x-fill"></i><?= e($employmentLabel) ?></span>
+      <?php else: ?>
+        <span class="profile-dept-pill" style="background:<?= $accountStatus['bg'] ?>"><?= e($accountStatus['label']) ?></span>
+      <?php endif; ?>
       <?php if ($isSuperAdmin): ?><span class="profile-dept-pill"><i class="bi bi-shield-lock-fill"></i>Super Admin</span><?php endif; ?>
       <?php if ($isLocked): ?><span class="profile-dept-pill"><i class="bi bi-lock-fill"></i>Profile Locked</span><?php endif; ?>
     </div>
@@ -156,6 +174,10 @@ $hasSecondaryActions = !$isSuperAdmin && (
         <div class="profile-field">
           <span class="profile-field-ic"><i class="bi bi-person-workspace"></i></span>
           <div><div class="profile-field-label">Reporting Manager</div><div class="profile-field-value"><?= e($profile['manager_name'] ?? '-') ?></div></div>
+        </div>
+        <div class="profile-field">
+          <span class="profile-field-ic"><i class="bi bi-person-badge"></i></span>
+          <div><div class="profile-field-label">Employment Status</div><div class="profile-field-value<?= $employmentEnded ? ' text-danger fw-bold' : '' ?>"><?= e($employmentLabel) ?></div></div>
         </div>
         <div class="profile-field">
           <span class="profile-field-ic"><i class="bi bi-geo-alt"></i></span>

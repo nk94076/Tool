@@ -23,6 +23,11 @@ final class PushService
             return; // Not configured — degrade gracefully.
         }
 
+        $userIds = (new \App\Models\User())->deliverableIds($userIds);
+        if ($userIds === []) {
+            return;
+        }
+
         $subscriptionModel = new PushSubscription();
         $subs = $subscriptionModel->activeForUsers($userIds);
         if (empty($subs)) {

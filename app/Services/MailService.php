@@ -25,6 +25,9 @@ final class MailService
      */
     public static function queue(string $toEmail, string $subject, string $bodyHtml, ?string $templateSlug = null): void
     {
+        if (self::isBlockedRecipient($toEmail)) {
+            return;
+        }
         (new EmailQueue())->enqueue($toEmail, $subject, self::brand($bodyHtml), $templateSlug);
     }
 
@@ -38,8 +41,18 @@ final class MailService
         return self::deliver($toEmail, $subject, $bodyHtml, $templateSlug);
     }
 
+    /** Resigned, terminated, deactivated or deleted employees get no portal email. */
+    public static function isBlockedRecipient(string $toEmail): bool
+    {
+        return (new \App\Models\User())->isBlockedEmail($toEmail);
+    }
+
     private static function deliver(string $toEmail, string $subject, string $bodyHtml, ?string $templateSlug): bool
     {
+        if (self::isBlockedRecipient($toEmail)) {
+            app_log('Mail skipped to ' . $toEmail . ': recipient is no longer an active employee.');
+            return false;
+        }
         $mailer = new PHPMailer(true);
         try {
             $mailer->isSMTP();
