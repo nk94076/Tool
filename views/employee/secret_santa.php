@@ -89,8 +89,9 @@
         <h3 class="recipient-name"><?= e($myRecipient['recipient_name']) ?></h3>
         <?php if ($roleLine !== ''): ?><div class="recipient-role"><?= e($roleLine) ?></div><?php endif; ?>
         <div class="recipient-meta">
-          <span><i class="bi bi-coin me-1"></i>Budget ₹<?= number_format((float) $event['min_budget']) ?></span>
-          <span><i class="bi bi-calendar-heart me-1"></i>Exchange on <?= format_date($event['gift_exchange_date']) ?></span>
+          <?php if ((int) $matchEvent['id'] !== (int) $event['id']): ?><span><i class="bi bi-gift me-1"></i><?= e($matchEvent['name']) ?></span><?php endif; ?>
+          <span><i class="bi bi-coin me-1"></i>Budget ₹<?= number_format((float) $matchEvent['min_budget']) ?></span>
+          <span><i class="bi bi-calendar-heart me-1"></i>Exchange on <?= format_date($matchEvent['gift_exchange_date']) ?></span>
           <span><i class="bi bi-incognito me-1"></i>They'll never know it's you</span>
         </div>
         <div class="recipient-prefs">
@@ -137,8 +138,8 @@
       <div class="card-body d-flex align-items-center gap-3 flex-wrap">
         <span class="santa-secret-ic" aria-hidden="true">🤫</span>
         <div class="flex-grow-1" style="min-width:200px">
-          <h3 class="h6 fw-bold mb-1">Someone is your Secret Santa!</h3>
-          <p class="text-muted small mb-0">A teammate has been picked to surprise you on <?= format_date($event['gift_exchange_date']) ?>. Keep your gift preferences up to date so they know what you'd love.</p>
+          <h3 class="h6 fw-bold mb-1">Be Someone's Santa!</h3>
+          <p class="text-muted small mb-0">A teammate is secretly gifting you too on <?= format_date($matchEvent['gift_exchange_date']) ?>. Keep your gift preferences up to date so they know what you'd love.</p>
         </div>
         <a href="/secret-santa/inbox" class="btn btn-sm btn-outline-primary text-nowrap">
           <i class="bi bi-envelope-heart me-1"></i>Messages from your Santa<?php if ($unreadFromSanta): ?> <span class="badge rounded-pill bg-danger ms-1"><?= $unreadFromSanta ?></span><?php endif; ?>

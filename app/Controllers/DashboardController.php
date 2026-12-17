@@ -10,7 +10,6 @@ use App\Models\EmployeeProfile;
 use App\Models\Announcement;
 use App\Models\Notification;
 use App\Models\SecretSantaEvent;
-use App\Models\SecretSantaParticipant;
 use App\Models\SecretSantaAssignment;
 use App\Services\PermissionService;
 
@@ -61,13 +60,11 @@ final class DashboardController extends Controller
         $tomorrow = (new \DateTime('+1 day'))->format('Y-m-d');
 
         $activeEvent = (new SecretSantaEvent())->activeEvent();
-        $mySecretSanta = null;
-        if ($activeEvent && $activeEvent['status'] === 'matched') {
-            $participant = (new SecretSantaParticipant())->findForUser((int) $activeEvent['id'], (int) $user['id']);
-            if ($participant && $participant['opted_in']) {
-                $mySecretSanta = (new SecretSantaAssignment())->recipientFor((int) $activeEvent['id'], (int) $user['id']);
-            }
-        }
+        // The recipient stays visible after matching even if a newer event is opened.
+        $santaEvent = (new SecretSantaEvent())->latestMatchedForUser((int) $user['id']);
+        $mySecretSanta = $santaEvent
+            ? (new SecretSantaAssignment())->recipientFor((int) $santaEvent['id'], (int) $user['id'])
+            : null;
 
         $this->view('employee/dashboard', [
             'title' => 'Dashboard',
@@ -76,6 +73,7 @@ final class DashboardController extends Controller
             'tomorrowsBirthdays' => (new EmployeeProfile())->birthdaysOn($tomorrow),
             'notifications' => (new Notification())->forUser((int) $user['id'], 5),
             'activeEvent' => $activeEvent,
+            'santaEvent' => $santaEvent,
             'mySecretSanta' => $mySecretSanta,
             'announcements' => (new Announcement())->recent(5),
         ]);

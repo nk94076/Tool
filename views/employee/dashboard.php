@@ -128,15 +128,20 @@
   </div>
 </div>
 
-<?php if ($activeEvent && $activeEvent['status'] === 'matched' && $mySecretSanta): ?>
+<?php if ($santaEvent && $mySecretSanta): ?>
+<?php $santaRevealed = !empty($mySecretSanta['santa_revealed_at']); ?>
 <div class="santa-banner">
   <div class="d-flex align-items-center gap-3">
     <div class="santa-ic"><i class="bi bi-gift-fill"></i></div>
     <div class="santa-text">
-      <h3>Secret Santa <?= e($activeEvent['event_year']) ?> is live 🎁</h3>
-      <p>Your recipient is <strong><?= e($mySecretSanta['recipient_name']) ?></strong> — view their wishlist and send an anonymous note.</p>
+      <h3><?= e($santaEvent['name']) ?> 🎁</h3>
+      <?php if ($santaRevealed): ?>
+        <p>You're the Secret Santa for <strong><?= e($mySecretSanta['recipient_name']) ?></strong> — gift exchange on <?= format_date($santaEvent['gift_exchange_date']) ?>.</p>
+      <?php else: ?>
+        <p>Your Secret Santa match is ready! Reveal it to see who you'll be gifting.</p>
+      <?php endif; ?>
     </div>
   </div>
-  <a href="/secret-santa" class="btn-white">View details</a>
+  <a href="/secret-santa" class="btn-white"><?= $santaRevealed ? 'View details' : 'Reveal now' ?></a>
 </div>
 <?php endif; ?>
