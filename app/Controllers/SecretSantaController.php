@@ -27,17 +27,19 @@ final class SecretSantaController extends Controller
     {
         $this->requireLogin();
         $userId = (int) Auth::id();
-        $event = (new SecretSantaEvent())->activeEvent();
+        $eventModel = new SecretSantaEvent();
+        $event = $eventModel->activeEvent();
         $participant = null;
-        $myRecipient = null;
         $preferences = (new SecretSantaPreference())->findForUser($userId);
 
         if ($event) {
             $participant = (new SecretSantaParticipant())->findForUser((int) $event['id'], $userId);
-            if ($event['status'] === 'matched' && $participant && $participant['opted_in']) {
-                $myRecipient = (new SecretSantaAssignment())->recipientFor((int) $event['id'], $userId);
-            }
         }
+
+        // Who this person is gifting comes from their latest matched event,
+        // not from whichever event is currently open for registration.
+        $matchEvent = $eventModel->latestMatchedForUser($userId);
+        $myRecipient = $matchEvent ? (new SecretSantaAssignment())->recipientFor((int) $matchEvent['id'], $userId) : null;
 
         // Until the employee presses Reveal, nothing about their recipient is
         // rendered into the page at all — only that a match exists.
@@ -48,8 +50,8 @@ final class SecretSantaController extends Controller
         // fact and the message count — never who it is.
         $hasSecretSanta = false;
         $unreadFromSanta = 0;
-        if ($event && $event['status'] === 'matched') {
-            $asRecipientId = (new SecretSantaAssignment())->assignmentIdAsRecipient((int) $event['id'], $userId);
+        if ($matchEvent) {
+            $asRecipientId = (new SecretSantaAssignment())->assignmentIdAsRecipient((int) $matchEvent['id'], $userId);
             if ($asRecipientId) {
                 $hasSecretSanta = true;
                 $fromSanta = (new SecretSantaMessage())->forRecipient($asRecipientId);
@@ -60,11 +62,12 @@ final class SecretSantaController extends Controller
         $this->view('employee/secret_santa', [
             'title' => 'Secret Santa',
             'event' => $event,
+            'matchEvent' => $matchEvent,
             'participant' => $participant,
             'myRecipient' => $myRecipient,
             'revealed' => $revealed,
             'playReveal' => $playReveal,
-            'decoyNames' => $playReveal ? (new SecretSantaParticipant())->optedInNames((int) $event['id'], $userId) : [],
+            'decoyNames' => $playReveal ? (new SecretSantaParticipant())->optedInNames((int) $matchEvent['id'], $userId) : [],
             'recipientPrefs' => $revealed ? (new SecretSantaPreference())->findForUser((int) $myRecipient['recipient_id']) : null,
             'hasSecretSanta' => $hasSecretSanta,
             'unreadFromSanta' => $unreadFromSanta,
@@ -78,7 +81,7 @@ final class SecretSantaController extends Controller
         $this->requireLogin();
         $this->verifyCsrf();
         $userId = (int) Auth::id();
-        $event = (new SecretSantaEvent())->activeEvent();
+        $event = (new SecretSantaEvent())->latestMatchedForUser($userId);
         if (!$event || $event['status'] !== 'matched') {
             $this->redirect('/secret-santa');
         }
@@ -181,9 +184,8 @@ final class SecretSantaController extends Controller
     {
         $this->requireLogin();
         $userId = (int) Auth::id();
-        $event = (new SecretSantaEvent())->activeEvent();
-
-        if (!$event || $event['status'] !== 'matched' || $event['status'] === 'completed') {
+        $event = (new SecretSantaEvent())->latestMatchedForUser($userId);
+        if (!$event) {
             (new \App\Core\Router())->abort(403);
         }
 
@@ -206,8 +208,8 @@ final class SecretSantaController extends Controller
         $this->requireLogin();
         $this->verifyCsrf();
         $userId = (int) Auth::id();
-        $event = (new SecretSantaEvent())->activeEvent();
-        if (!$event || !in_array($event['status'], ['matched'], true)) {
+        $event = (new SecretSantaEvent())->latestMatchedForUser($userId);
+        if (!$event || $event['status'] !== 'matched') {
             (new \App\Core\Router())->abort(403);
         }
 
@@ -237,7 +239,7 @@ final class SecretSantaController extends Controller
     {
         $this->requireLogin();
         $userId = (int) Auth::id();
-        $event = (new SecretSantaEvent())->activeEvent();
+        $event = (new SecretSantaEvent())->latestMatchedForUser($userId);
         $messages = [];
 
         if ($event) {

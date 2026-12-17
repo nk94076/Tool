@@ -26,6 +26,25 @@ final class SecretSantaEvent extends Model
         return $row ?: null;
     }
 
+    /**
+     * The newest matched (or completed) event this user has an assignment
+     * in. Used for everything about their recipient/santa, separately from
+     * activeEvent(), so opening a new event for registration doesn't make
+     * the person they're gifting disappear from their page.
+     */
+    public function latestMatchedForUser(int $userId): ?array
+    {
+        $stmt = $this->db()->prepare(
+            "SELECT e.* FROM secret_santa_events e
+             INNER JOIN secret_santa_assignments a ON a.event_id = e.id AND a.santa_user_id = :u
+             WHERE e.status IN ('matched','completed')
+             ORDER BY e.id DESC LIMIT 1"
+        );
+        $stmt->execute(['u' => $userId]);
+        $row = $stmt->fetch();
+        return $row ?: null;
+    }
+
     public function allOrdered(): array
     {
         return $this->db()->query("SELECT * FROM secret_santa_events ORDER BY event_year DESC, id DESC")->fetchAll();
