@@ -72,6 +72,7 @@ final class ProfileController extends Controller
             'profile' => $profile,
             'departments' => (new Department())->activeList(),
             'designations' => (new Designation())->activeList(),
+            'managers' => (new User())->managerOptions((int) $user['id']),
             'preferences' => (new SecretSantaPreference())->findForUser((int) $user['id']),
             'locked' => !$this->isFullyEditable($user, $profile),
         ]);
@@ -168,6 +169,12 @@ final class ProfileController extends Controller
         }
         if ($data['personal_email'] && !filter_var($data['personal_email'], FILTER_VALIDATE_EMAIL)) {
             $errors[] = 'Personal email is invalid.';
+        }
+        if (!empty($data['reporting_manager_id'])) {
+            $manager = (new User())->find((int) $data['reporting_manager_id']);
+            if (!$manager || $manager['status'] !== 'active' || (int) $manager['id'] === (int) Auth::id()) {
+                $errors[] = 'Please choose a valid reporting manager.';
+            }
         }
         if ($data['mobile_number'] && !preg_match('/^[0-9+\-\s]{7,20}$/', $data['mobile_number'])) {
             $errors[] = 'Mobile number is invalid.';

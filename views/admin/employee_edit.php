@@ -83,6 +83,15 @@
         </select>
       </div>
       <div class="col-md-4">
+        <label class="form-label small">Reporting Manager</label>
+        <select name="reporting_manager_id" class="form-select">
+          <option value="">Select</option>
+          <?php foreach ($managers as $m): ?>
+            <option value="<?= (int) $m['id'] ?>" <?= (int) ($profile['reporting_manager_id'] ?? 0) === (int) $m['id'] ? 'selected' : '' ?>><?= e($m['full_name']) ?><?= !empty($m['designation_name']) ? ' — ' . e($m['designation_name']) : '' ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <div class="col-md-4">
         <label class="form-label small">Employment Type</label>
         <select name="employment_type" class="form-select">
           <option value="">Select</option>

@@ -33,6 +33,24 @@ final class User extends Model
         return $row ?: null;
     }
 
+    /**
+     * Active employees that can be picked as someone's reporting manager
+     * (everyone except the employee being edited).
+     */
+    public function managerOptions(int $excludeUserId): array
+    {
+        $stmt = $this->db()->prepare(
+            "SELECT u.id, u.full_name, d.name AS designation_name
+             FROM users u
+             LEFT JOIN employee_profiles ep ON ep.user_id = u.id
+             LEFT JOIN designations d ON d.id = ep.designation_id
+             WHERE u.status = 'active' AND u.id <> :id
+             ORDER BY u.full_name"
+        );
+        $stmt->execute(['id' => $excludeUserId]);
+        return $stmt->fetchAll();
+    }
+
     public function superAdmin(): ?array
     {
         return $this->whereFirst('is_super_admin', 1);
