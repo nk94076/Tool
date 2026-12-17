@@ -77,6 +77,9 @@ $profilePillClass = fn(string $status) => match ($status) {
   <button type="button" class="btn btn-primary ms-auto" id="copySignupLinkBtn" data-link="<?= e(url('/signup')) ?>">
     <i class="bi bi-link-45deg me-1"></i>Copy Signup Link
   </button>
+  <?php if (can('employees.create')): ?>
+    <a href="/admin/employees/create" class="btn btn-primary"><i class="bi bi-person-plus me-1"></i>Add Employee</a>
+  <?php endif; ?>
 </form>
 
 <div class="card table-responsive-cards">
