@@ -289,11 +289,89 @@ final class SecretSantaController extends Controller
             (new \App\Core\Router())->abort(404);
         }
 
+        $isSuperAdmin = Auth::isSuperAdmin();
         $this->view('admin/secret_santa_participants', [
             'title' => 'Participants · ' . $event['name'],
             'event' => $event,
             'participants' => (new SecretSantaParticipant())->forEventWithDetails((int) $event['id']),
+            // Fixed pairs reveal who gifts whom, so only the Super Admin sees them.
+            'fixedPairs' => $isSuperAdmin ? (new \App\Models\SecretSantaFixedPair())->forEvent((int) $event['id']) : [],
+            'currentPairs' => $isSuperAdmin ? (new SecretSantaAssignment())->pairMap((int) $event['id']) : [],
         ]);
+    }
+
+    public function adminAddFixedPair(array $params): void
+    {
+        $this->requireLogin();
+        $this->verifyCsrf();
+        $event = $this->findEventOr404((int) $params['id']);
+        $back = '/admin/secret-santa/' . $event['id'] . '/participants#fixed-pairs';
+
+        $santaId = (int) $this->input('santa_user_id', 0);
+        $recipientId = (int) $this->input('recipient_user_id', 0);
+        $joined = (new SecretSantaParticipant())->optedInUserIds((int) $event['id']);
+        if (!in_array($santaId, $joined, true) || !in_array($recipientId, $joined, true)) {
+            set_flash('error', 'Pick two people who have joined this event.');
+            $this->redirect($back);
+        }
+
+        $error = (new \App\Models\SecretSantaFixedPair())->add((int) $event['id'], $santaId, $recipientId, Auth::id());
+        if ($error !== null) {
+            set_flash('error', $error);
+            $this->redirect($back);
+        }
+        AuditService::log('secret_santa.fixed_pair_added', null, 'event', null, (string) $event['id']);
+        set_flash('success', (new SecretSantaAssignment())->existsForEvent((int) $event['id'])
+            ? 'Fixed pair saved. Matching is already done, so press "Redo matching" to apply it.'
+            : 'Fixed pair saved. It will be used when you generate the matching.');
+        $this->redirect($back);
+    }
+
+    public function adminRemoveFixedPair(array $params): void
+    {
+        $this->requireLogin();
+        $this->verifyCsrf();
+        $event = $this->findEventOr404((int) $params['id']);
+        (new \App\Models\SecretSantaFixedPair())->removeFromEvent((int) $params['pairId'], (int) $event['id']);
+        AuditService::log('secret_santa.fixed_pair_removed', null, 'event', null, (string) $event['id']);
+        set_flash('success', 'Fixed pair removed.');
+        $this->redirect('/admin/secret-santa/' . $event['id'] . '/participants#fixed-pairs');
+    }
+
+    public function adminRegenerateMatching(array $params): void
+    {
+        $this->requireLogin();
+        $this->verifyCsrf();
+        $event = $this->findEventOr404((int) $params['id']);
+        $back = '/admin/secret-santa/' . $event['id'] . '/participants#fixed-pairs';
+        if ($event['status'] !== 'matched') {
+            set_flash('error', 'Only an event whose matching is done (and not yet completed) can be re-matched.');
+            $this->redirect($back);
+        }
+
+        try {
+            (new SecretSantaService())->regenerateMatching($event);
+        } catch (\RuntimeException $e) {
+            set_flash('error', $e->getMessage() . ' The previous matching was kept.');
+            $this->redirect($back);
+        }
+        (new SecretSantaEvent())->update((int) $event['id'], ['matched_at' => date('Y-m-d H:i:s'), 'matched_by' => Auth::id()]);
+        AuditService::log('secret_santa.matching_regenerated', null, 'event', null, (string) $event['id']);
+
+        $participantIds = (new SecretSantaParticipant())->optedInUserIds((int) $event['id']);
+        NotificationService::notifyMany($participantIds, 'secret_santa_matched', 'Secret Santa matching has been updated!', 'Open Secret Santa and press Reveal to see your recipient.', '/secret-santa');
+
+        set_flash('success', 'Matching redone with the fixed pairs. Participants have to press Reveal again.');
+        $this->redirect($back);
+    }
+
+    private function findEventOr404(int $id): array
+    {
+        $event = (new SecretSantaEvent())->find($id);
+        if (!$event) {
+            (new \App\Core\Router())->abort(404);
+        }
+        return $event;
     }
 
     public function adminCreate(): void
