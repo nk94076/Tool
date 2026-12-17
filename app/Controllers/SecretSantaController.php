@@ -44,6 +44,19 @@ final class SecretSantaController extends Controller
         $revealed = $myRecipient && !empty($myRecipient['santa_revealed_at']);
         $playReveal = $revealed && $this->input('reveal') === '1';
 
+        // The other direction: someone is gifting this employee. Only the
+        // fact and the message count — never who it is.
+        $hasSecretSanta = false;
+        $unreadFromSanta = 0;
+        if ($event && $event['status'] === 'matched') {
+            $asRecipientId = (new SecretSantaAssignment())->assignmentIdAsRecipient((int) $event['id'], $userId);
+            if ($asRecipientId) {
+                $hasSecretSanta = true;
+                $fromSanta = (new SecretSantaMessage())->forRecipient($asRecipientId);
+                $unreadFromSanta = count(array_filter($fromSanta, fn($m) => !(int) $m['is_read']));
+            }
+        }
+
         $this->view('employee/secret_santa', [
             'title' => 'Secret Santa',
             'event' => $event,
@@ -53,6 +66,8 @@ final class SecretSantaController extends Controller
             'playReveal' => $playReveal,
             'decoyNames' => $playReveal ? (new SecretSantaParticipant())->optedInNames((int) $event['id'], $userId) : [],
             'recipientPrefs' => $revealed ? (new SecretSantaPreference())->findForUser((int) $myRecipient['recipient_id']) : null,
+            'hasSecretSanta' => $hasSecretSanta,
+            'unreadFromSanta' => $unreadFromSanta,
             'preferences' => $preferences,
             'messages' => $revealed ? (new SecretSantaMessage())->forSender((int) $myRecipient['assignment_id']) : [],
         ]);
@@ -244,7 +259,9 @@ final class SecretSantaController extends Controller
     {
         $this->requireLogin();
         $participantModel = new SecretSantaParticipant();
-        $events = (new SecretSantaEvent())->allOrdered();
+        $eventModel = new SecretSantaEvent();
+        $events = $eventModel->allOrdered();
+        $liveEvent = $eventModel->activeEvent();
         foreach ($events as &$event) {
             $event['participant_count'] = $participantModel->countForEvent((int) $event['id']);
         }
@@ -253,6 +270,7 @@ final class SecretSantaController extends Controller
         $this->view('admin/secret_santa_index', [
             'title' => 'Secret Santa Events',
             'events' => $events,
+            'liveEventId' => $liveEvent ? (int) $liveEvent['id'] : null,
         ]);
     }
 

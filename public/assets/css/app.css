@@ -532,6 +532,18 @@ a:hover { color: var(--brand-dark); }
 .recipient-section-title i { color: var(--brand); }
 @media (prefers-reduced-motion: reduce) { .reveal-result.is-revealed { animation: none; } }
 
+.santa-status-note {
+  display: flex; align-items: center; gap: .6rem; margin-bottom: 1rem;
+  background: var(--card-bg); border: 1px dashed var(--border); border-radius: 14px;
+  padding: .85rem 1rem; font-size: .88rem; font-weight: 600; color: var(--text-muted);
+}
+.santa-status-note i { color: var(--brand); font-size: 1.05rem; }
+.santa-secret-card { border-color: #ddd6fe; background: linear-gradient(120deg, #f6f4ff, #eefbf8); }
+.santa-secret-ic {
+  width: 48px; height: 48px; border-radius: 14px; background: #fff; box-shadow: var(--sh-sm);
+  display: flex; align-items: center; justify-content: center; font-size: 1.5rem; flex-shrink: 0;
+}
+
 .ss-participant { height: 100%; }
 .ss-participant-head { display: flex; align-items: center; gap: .75rem; margin-bottom: .85rem; }
 .ss-participant-head .avatar-sm { width: 42px; height: 42px; font-size: .95rem; flex-shrink: 0; }
