@@ -70,6 +70,9 @@ $router->get('/secret-santa/inbox', 'SecretSantaController@inbox', $auth);
 // Admin / management (permission-gated server-side — never trust the UI)
 // ---------------------------------------------------------------------
 $router->get('/admin/employees', 'EmployeeController@adminIndex', $perm('employees.view'));
+// Must stay above /admin/employees/{id}: first matching route wins.
+$router->get('/admin/employees/create', 'EmployeeController@adminCreate', $perm('employees.create'));
+$router->post('/admin/employees', 'EmployeeController@adminStore', $perm('employees.create'));
 $router->get('/admin/employees/{id}', 'EmployeeController@adminShow', $perm('employees.view'));
 $router->get('/admin/employees/{id}/edit', 'EmployeeController@adminEdit', $perm('employees.edit'));
 $router->post('/admin/employees/{id}/edit', 'EmployeeController@adminUpdate', $perm('employees.edit'));

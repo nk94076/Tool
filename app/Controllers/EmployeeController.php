@@ -78,6 +78,58 @@ final class EmployeeController extends Controller
         ]);
     }
 
+    public function adminCreate(): void
+    {
+        $this->requireLogin();
+        $this->view('admin/employee_create', ['title' => 'Add Employee']);
+    }
+
+    /**
+     * Admin-created accounts skip both the company-domain restriction that
+     * public signup enforces and the signup OTP step: the admin is vouching
+     * for the person and hands them the email + password directly, which
+     * covers people who don't have an Adhook mailbox.
+     */
+    public function adminStore(): void
+    {
+        $this->requireLogin();
+        $this->verifyCsrf();
+
+        $fullName = trim((string) $this->input('full_name', ''));
+        $email = mb_strtolower(trim((string) $this->input('email', '')));
+        $password = (string) $this->input('password', '');
+        \App\Core\Session::set('_old', ['full_name' => $fullName, 'email' => $email]);
+
+        $error = null;
+        if ($fullName === '' || $email === '' || $password === '') {
+            $error = 'Name, email and password are all required.';
+        } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $error = 'Please enter a valid email address.';
+        } elseif (strlen($password) < 8) {
+            $error = 'Password must be at least 8 characters.';
+        } elseif ((new User())->findByEmail($email)) {
+            $error = 'An account with this email already exists.';
+        }
+        if ($error !== null) {
+            set_flash('error', $error);
+            $this->redirect('/admin/employees/create');
+        }
+
+        $userId = (new User())->insert([
+            'full_name' => $fullName,
+            'official_email' => $email,
+            'password_hash' => password_hash($password, PASSWORD_BCRYPT, ['cost' => 12]),
+            'status' => 'active',
+            'email_verified_at' => date('Y-m-d H:i:s'),
+        ]);
+        (new EmployeeProfile())->createForUser($userId);
+        AuditService::log('employee.created_by_admin', $userId, 'official_email', null, $email);
+
+        \App\Core\Session::set('_old', []);
+        set_flash('success', "Account created. {$fullName} can now log in at " . url('/login') . " with {$email} and the password you set.");
+        $this->redirect('/admin/employees/' . $userId);
+    }
+
     public function adminShow(array $params): void
     {
         $this->requireLogin();
