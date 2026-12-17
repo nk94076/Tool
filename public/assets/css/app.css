@@ -777,3 +777,8 @@ a:hover { color: var(--brand-dark); }
 }
 .cta-panel h3 { font-size: 1.15rem; font-weight: 800; margin-bottom: .4rem; }
 .cta-panel p { color: var(--text-muted); font-size: .88rem; max-width: 440px; margin: 0 auto 1.25rem; }
+
+/* Resigned / terminated notice on the admin employee page */
+.employment-ended-note { display:flex; gap:.75rem; align-items:flex-start; padding:.85rem 1rem; border-radius:12px; background:var(--red-tint); color:var(--red); border:1px solid rgba(220,38,38,.25); }
+.employment-ended-note > i { font-size:1.35rem; line-height:1; margin-top:.1rem; }
+.employment-ended-note .small { color:inherit; opacity:.85; }

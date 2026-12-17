@@ -49,4 +49,13 @@ final class EmailQueue extends Model
         );
         $stmt->execute(['err' => mb_substr($error, 0, 490), 'id' => $id]);
     }
+
+    /** Close a job for good without retrying (e.g. the recipient has left). */
+    public function markSkipped(int $id, string $reason): void
+    {
+        $stmt = $this->db()->prepare(
+            "UPDATE email_queue SET status = 'failed', error_message = :err WHERE id = :id"
+        );
+        $stmt->execute(['err' => mb_substr($reason, 0, 490), 'id' => $id]);
+    }
 }

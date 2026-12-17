@@ -98,6 +98,9 @@ $sortLabels = ['name_asc' => 'Name (A - Z)', 'name_desc' => 'Name (Z - A)', 'dep
             <?php endif; ?>
             <div class="fw-bold small mt-2"><?= e($emp['full_name']) ?></div>
             <div class="emp-role"><?= e($emp['designation_name'] ?? '-') ?></div>
+            <?php if (App\Models\User::employmentEnded($emp['employment_status'] ?? null)): ?>
+              <span class="status-dot-pill badge-status-inactive mb-1"><span class="dot"></span><?= e(ucfirst($emp['employment_status'])) ?></span>
+            <?php endif; ?>
             <?php if (!empty($emp['department_name'])): ?>
               <span class="emp-dept-pill" style="background:<?= $theme['pillBg'] ?>;color:<?= $theme['pillFg'] ?>"><i class="bi bi-building"></i><?= e($emp['department_name']) ?></span>
             <?php endif; ?>

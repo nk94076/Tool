@@ -51,6 +51,55 @@ final class User extends Model
         return $stmt->fetchAll();
     }
 
+    /** Employment statuses that end portal access, mail and notifications. */
+    public const ENDED_EMPLOYMENT = ['resigned', 'terminated'];
+
+    public static function employmentEnded(?string $employmentStatus): bool
+    {
+        return in_array($employmentStatus, self::ENDED_EMPLOYMENT, true);
+    }
+
+    /**
+     * Narrow a list of user ids to the ones that may still receive in-app
+     * notifications and push: not deleted, not deactivated, and not
+     * resigned/terminated.
+     */
+    public function deliverableIds(array $userIds): array
+    {
+        $userIds = array_values(array_unique(array_map('intval', $userIds)));
+        if ($userIds === []) {
+            return [];
+        }
+        $in = implode(',', array_fill(0, count($userIds), '?'));
+        $stmt = $this->db()->prepare(
+            "SELECT u.id FROM users u
+             LEFT JOIN employee_profiles ep ON ep.user_id = u.id
+             WHERE u.id IN ($in) AND u.deleted_at IS NULL AND u.status <> 'inactive'
+               AND (ep.employment_status IS NULL OR ep.employment_status NOT IN ('resigned','terminated'))"
+        );
+        $stmt->execute($userIds);
+        return array_map('intval', $stmt->fetchAll(\PDO::FETCH_COLUMN));
+    }
+
+    /**
+     * True when the address belongs to an employee who must no longer get
+     * portal email (deleted, deactivated, resigned or terminated). Addresses
+     * that are not portal users are never blocked.
+     */
+    public function isBlockedEmail(string $email): bool
+    {
+        $stmt = $this->db()->prepare(
+            "SELECT 1 FROM users u
+             LEFT JOIN employee_profiles ep ON ep.user_id = u.id
+             WHERE u.official_email = :e
+               AND (u.deleted_at IS NOT NULL OR u.status = 'inactive'
+                    OR ep.employment_status IN ('resigned','terminated'))
+             LIMIT 1"
+        );
+        $stmt->execute(['e' => mb_strtolower(trim($email))]);
+        return (bool) $stmt->fetchColumn();
+    }
+
     public function superAdmin(): ?array
     {
         return $this->whereFirst('is_super_admin', 1);
@@ -134,7 +183,7 @@ final class User extends Model
         };
 
         $sql = "SELECT u.id, u.full_name, u.official_email, u.status, u.profile_status,
-                       ep.employee_code, ep.profile_photo_path, ep.department_id, ep.designation_id,
+                       ep.employee_code, ep.profile_photo_path, ep.department_id, ep.designation_id, ep.employment_status,
                        d.name AS department_name, ds.name AS designation_name
                 FROM users u
                 LEFT JOIN employee_profiles ep ON ep.user_id = u.id

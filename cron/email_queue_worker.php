@@ -23,6 +23,11 @@ $failed = 0;
 
 foreach ($batch as $job) {
     $queue->markProcessing((int) $job['id']);
+    if (MailService::isBlockedRecipient($job['recipient_email'])) {
+        $queue->markSkipped((int) $job['id'], 'Skipped: recipient is no longer an active employee.');
+        $failed++;
+        continue;
+    }
     $ok = MailService::sendRaw($job['recipient_email'], $job['subject'], $job['body_html'], $job['template_slug']);
     if ($ok) {
         $queue->markSent((int) $job['id']);
