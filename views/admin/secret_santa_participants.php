@@ -55,6 +55,38 @@ $isMatched = in_array($event['status'], ['matched', 'completed'], true);
   <?php endif; ?>
 </div>
 
+<?php
+$neverJoined = $notJoined['never_joined'] ?? [];
+$optedOut = $notJoined['opted_out'] ?? [];
+?>
+<?php if (in_array($event['status'], ['draft', 'active', 'registration_closed'], true) && ($neverJoined || $optedOut)): ?>
+  <div class="card mb-3 add-all-card">
+    <div class="card-body-x p-3">
+     <div class="d-flex gap-3 align-items-center flex-wrap">
+      <span class="stat-ic bg-brand flex-shrink-0"><i class="bi bi-people"></i></span>
+      <div style="flex:1 1 260px;min-width:0">
+        <div class="fw-semibold"><?= count($neverJoined) ?> employee<?= count($neverJoined) === 1 ? '' : 's' ?> haven't joined yet</div>
+        <div class="small text-muted">
+          <?php if ($neverJoined): ?><?= e(implode(', ', array_map(fn($u) => $u['full_name'], array_slice($neverJoined, 0, 8)))) ?><?= count($neverJoined) > 8 ? ' and ' . (count($neverJoined) - 8) . ' more' : '' ?>.<?php endif; ?>
+          Add them all in one go; they'll get a notification and can still opt out while registration is open.
+        </div>
+      </div>
+      <form method="post" action="/admin/secret-santa/<?= $event['id'] ?>/opt-in-all" class="m-0 d-flex align-items-center gap-3 flex-wrap"
+            onsubmit="return confirm('Add these employees to this Secret Santa event?');">
+        <?= $csrfField ?>
+        <?php if ($optedOut): ?>
+          <label class="small d-flex align-items-center gap-1 mb-0">
+            <input type="checkbox" name="include_opted_out" value="1" class="form-check-input mt-0">
+            Also add <?= count($optedOut) ?> who opted out
+          </label>
+        <?php endif; ?>
+        <button type="submit" class="btn btn-primary btn-sm text-nowrap"><i class="bi bi-person-plus me-1"></i>Add all employees</button>
+      </form>
+     </div>
+    </div>
+  </div>
+<?php endif; ?>
+
 <?php if ($isSuperAdmin && in_array($event['status'], ['draft', 'active', 'registration_closed', 'matched'], true)): ?>
   <div class="card mb-3" id="fixed-pairs">
     <div class="card-head-x d-flex justify-content-between align-items-center flex-wrap gap-2">
