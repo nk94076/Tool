@@ -295,9 +295,54 @@ final class SecretSantaController extends Controller
             'event' => $event,
             'participants' => (new SecretSantaParticipant())->forEventWithDetails((int) $event['id']),
             // Fixed pairs reveal who gifts whom, so only the Super Admin sees them.
+            'notJoined' => (new SecretSantaParticipant())->notJoined((int) $event['id']),
             'fixedPairs' => $isSuperAdmin ? (new \App\Models\SecretSantaFixedPair())->forEvent((int) $event['id']) : [],
             'currentPairs' => $isSuperAdmin ? (new SecretSantaAssignment())->pairMap((int) $event['id']) : [],
         ]);
+    }
+
+    /**
+     * Opt every active employee who hasn't joined into the event, so the
+     * admin doesn't have to wait for each person to press Join. People who
+     * deliberately opted out are only added when the admin ticks the box.
+     */
+    public function adminOptInAll(array $params): void
+    {
+        $this->requireLogin();
+        $this->verifyCsrf();
+        $event = $this->findEventOr404((int) $params['id']);
+        $back = '/admin/secret-santa/' . $event['id'] . '/participants';
+        if (!in_array($event['status'], ['draft', 'active', 'registration_closed'], true)) {
+            set_flash('error', 'Employees can only be added before the matching is generated.');
+            $this->redirect($back);
+        }
+
+        $model = new SecretSantaParticipant();
+        $groups = $model->notJoined((int) $event['id']);
+        $users = $groups['never_joined'];
+        if ($this->input('include_opted_out') === '1') {
+            $users = array_merge($users, $groups['opted_out']);
+        }
+        if ($users === []) {
+            set_flash('success', $groups['opted_out']
+                ? 'Only people who chose Opt Out are left. Tick "Also add ... who opted out" to add them too.'
+                : 'Everyone is already in this event.');
+            $this->redirect($back);
+        }
+
+        $ids = array_map(fn($u) => (int) $u['id'], $users);
+        $added = $model->optInUsers((int) $event['id'], $ids);
+        AuditService::log('secret_santa.opted_in_all', null, 'event', null, $event['id'] . ': ' . $added . ' employee(s)');
+        NotificationService::notifyMany(
+            $ids,
+            'secret_santa_added',
+            "You've been added to {$event['name']} 🎁",
+            'Open Secret Santa to add your gift preferences. You can opt out there while registration is open.',
+            '/secret-santa'
+        );
+
+        set_flash('success', "$added employee(s) added to {$event['name']}. They have been notified.");
+        $this->redirect($back);
     }
 
     public function adminAddFixedPair(array $params): void

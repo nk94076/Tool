@@ -75,4 +75,45 @@ final class SecretSantaParticipant extends Model
         $stmt->execute(['e' => $eventId]);
         return (int) $stmt->fetchColumn();
     }
+
+    /**
+     * Active employees not taking part in the event yet, split into those
+     * who never responded and those who chose Opt Out. Resigned/terminated
+     * staff are already inactive, so they never appear here.
+     *
+     * @return array{never_joined: array<int,array>, opted_out: array<int,array>}
+     */
+    public function notJoined(int $eventId): array
+    {
+        $stmt = $this->db()->prepare(
+            "SELECT u.id, u.full_name, ssp.id AS participant_id
+             FROM users u
+             LEFT JOIN secret_santa_participants ssp ON ssp.user_id = u.id AND ssp.event_id = :e
+             WHERE u.status = 'active' AND u.deleted_at IS NULL
+               AND (ssp.id IS NULL OR ssp.opted_in = 0)
+             ORDER BY u.full_name"
+        );
+        $stmt->execute(['e' => $eventId]);
+        $out = ['never_joined' => [], 'opted_out' => []];
+        foreach ($stmt->fetchAll() as $row) {
+            $out[$row['participant_id'] === null ? 'never_joined' : 'opted_out'][] = $row;
+        }
+        return $out;
+    }
+
+    /** Opt the given users in (new row, or re-join an opted-out row). */
+    public function optInUsers(int $eventId, array $userIds): int
+    {
+        $stmt = $this->db()->prepare(
+            "INSERT INTO secret_santa_participants (event_id, user_id, opted_in, opted_in_at)
+             VALUES (:e, :u, 1, NOW())
+             ON DUPLICATE KEY UPDATE opted_in = 1, opted_in_at = NOW(), opted_out_at = NULL"
+        );
+        $count = 0;
+        foreach ($userIds as $uid) {
+            $stmt->execute(['e' => $eventId, 'u' => (int) $uid]);
+            $count++;
+        }
+        return $count;
+    }
 }
