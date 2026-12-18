@@ -206,7 +206,7 @@
             <textarea name="additional_note" class="form-control" rows="2"><?= e($preferences['additional_note'] ?? '') ?></textarea>
           </div>
         </div>
-        <div class="d-flex justify-content-end gap-2 mt-3">
+        <div class="d-flex justify-content-end gap-2 mt-3 form-sticky-actions">
           <?php if ($hasPrefs): ?>
             <button type="button" class="btn btn-outline-secondary btn-sm" id="cancelPrefsBtn">Cancel</button>
           <?php endif; ?>

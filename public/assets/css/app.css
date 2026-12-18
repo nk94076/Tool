@@ -444,7 +444,7 @@ a:hover { color: var(--brand-dark); }
 /* ---------------- Responsive ---------------- */
 @media (max-width: 991.98px) {
   .app-main { margin-left: 0; }
-  .app-content { padding-bottom: calc(var(--bottom-nav-height) + 1rem); }
+  .app-content { padding-bottom: calc(var(--bottom-nav-height) + 1rem + env(safe-area-inset-bottom)); }
 
   /* On a long form (e.g. profile edit, with Secret Santa fields below the
      main sections), the submit button sitting at the very end is easy to
@@ -464,7 +464,9 @@ a:hover { color: var(--brand-dark); }
 }
 
 @media (max-width: 575.98px) {
-  .app-content { padding: .85rem; }
+  /* Keep the bottom padding: without it the last buttons on every page
+     (e.g. Save Preferences) end up hidden behind the fixed bottom nav. */
+  .app-content { padding: .85rem .85rem calc(var(--bottom-nav-height) + 1rem + env(safe-area-inset-bottom)); }
   .stat-card .stat-value { font-size: 1.3rem; }
   .auth-card .card-body { padding: 1.5rem !important; }
 }
@@ -789,3 +791,11 @@ a:hover { color: var(--brand-dark); }
 /* Secret Santa fixed pairs (Super Admin) */
 .fixed-pair-list { display:flex; flex-direction:column; gap:.5rem; }
 .fixed-pair-row { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; padding:.6rem .8rem; border-radius:10px; background:var(--bg); border:1px solid rgba(0,0,0,.06); }
+
+/* Phones: data tables keep a readable width and scroll sideways inside
+   their card, instead of squeezing every column into a narrow strip. */
+@media (max-width: 767.98px) {
+  .table-responsive { -webkit-overflow-scrolling: touch; }
+  .table-responsive > .table { width: max-content; min-width: 100%; }
+  .table-responsive > .table td, .table-responsive > .table th { max-width: 240px; white-space: normal; }
+}

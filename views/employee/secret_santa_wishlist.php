@@ -4,7 +4,7 @@
   <span class="bar"></span>
   <div>
     <h1 class="h4 fw-bold mb-1">Your Recipient's Wishlist</h1>
-    <p class="text-muted small mb-0">Recipient: <strong><?= e($recipient['recipient_name']) ?></strong> &middot; <?= e($recipient['designation_name'] ?? '') ?>, <?= e($recipient['department_name'] ?? '') ?></p>
+    <p class="text-muted small mb-0">Recipient: <strong><?= e($recipient['recipient_name']) ?></strong><?php $roleLine = implode(', ', array_filter([$recipient['designation_name'] ?? null, $recipient['department_name'] ?? null])); ?><?= $roleLine !== '' ? ' &middot; ' . e($roleLine) : '' ?></p>
   </div>
 </div>
 
