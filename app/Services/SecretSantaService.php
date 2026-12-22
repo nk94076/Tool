@@ -145,4 +145,87 @@ final class SecretSantaService
             throw $e;
         }
     }
+
+    /**
+     * Someone drops out after matching. With a replacement, the replacement
+     * simply takes their place on both sides (whoever was gifting them now
+     * gifts the replacement, and the replacement gifts their recipient), so
+     * nobody else's match changes. Without one, the chain is closed: their
+     * Santa gifts their recipient instead.
+     *
+     * @return array{changed_santa_id:int, replacement_id:?int}
+     */
+    public function replaceParticipant(array $event, int $leavingId, ?int $replacementId): array
+    {
+        $db = \App\Core\Database::connection();
+        $eventId = (int) $event['id'];
+        $year = (int) $event['event_year'];
+
+        $q = fn(string $col) => $db->prepare("SELECT * FROM secret_santa_assignments WHERE event_id = :e AND $col = :u");
+        $stmt = $q('santa_user_id'); $stmt->execute(['e' => $eventId, 'u' => $leavingId]); $asSanta = $stmt->fetch();
+        $stmt = $q('recipient_user_id'); $stmt->execute(['e' => $eventId, 'u' => $leavingId]); $asRecipient = $stmt->fetch();
+        if (!$asSanta || !$asRecipient) {
+            throw new \RuntimeException('That person is not part of this event\'s matching.');
+        }
+        $theirRecipient = (int) $asSanta['recipient_user_id'];   // Y: who they were gifting
+        $theirSanta = (int) $asRecipient['santa_user_id'];        // X: who was gifting them
+
+        if ($replacementId !== null) {
+            if ($replacementId === $leavingId) {
+                throw new \RuntimeException('Pick someone else as the replacement.');
+            }
+            $user = (new \App\Models\User())->find($replacementId);
+            if (!$user || $user['status'] !== 'active' || $user['deleted_at'] !== null) {
+                throw new \RuntimeException('The replacement must be an active employee.');
+            }
+            foreach (['santa_user_id', 'recipient_user_id'] as $col) {
+                $stmt = $q($col); $stmt->execute(['e' => $eventId, 'u' => $replacementId]);
+                if ($stmt->fetch()) {
+                    throw new \RuntimeException($user['full_name'] . ' is already in this matching. Pick someone who is not taking part yet.');
+                }
+            }
+        } elseif ($theirSanta === $theirRecipient) {
+            throw new \RuntimeException('They are in a two-person swap, so removing them would leave their partner gifting themselves. Pick a replacement instead.');
+        }
+
+        $db->beginTransaction();
+        try {
+            // Messages written to the leaving person are about them, not the newcomer.
+            $db->prepare('DELETE FROM secret_santa_messages WHERE assignment_id = :a')->execute(['a' => $asRecipient['id']]);
+
+            if ($replacementId !== null) {
+                $db->prepare('UPDATE secret_santa_assignments SET santa_user_id = :n, santa_revealed_at = NULL WHERE id = :id')
+                   ->execute(['n' => $replacementId, 'id' => $asSanta['id']]);
+                $db->prepare('UPDATE secret_santa_assignments SET recipient_user_id = :n, santa_revealed_at = NULL WHERE id = :id')
+                   ->execute(['n' => $replacementId, 'id' => $asRecipient['id']]);
+                $db->prepare('UPDATE secret_santa_history SET santa_user_id = :n WHERE event_year = :y AND santa_user_id = :o AND recipient_user_id = :r')
+                   ->execute(['n' => $replacementId, 'y' => $year, 'o' => $leavingId, 'r' => $theirRecipient]);
+                $db->prepare('UPDATE secret_santa_history SET recipient_user_id = :n WHERE event_year = :y AND santa_user_id = :s AND recipient_user_id = :o')
+                   ->execute(['n' => $replacementId, 'y' => $year, 's' => $theirSanta, 'o' => $leavingId]);
+                $db->prepare(
+                    "INSERT INTO secret_santa_participants (event_id, user_id, opted_in, opted_in_at) VALUES (:e, :u, 1, NOW())
+                     ON DUPLICATE KEY UPDATE opted_in = 1, opted_in_at = NOW(), opted_out_at = NULL"
+                )->execute(['e' => $eventId, 'u' => $replacementId]);
+            } else {
+                $db->prepare('DELETE FROM secret_santa_assignments WHERE id = :id')->execute(['id' => $asSanta['id']]);
+                $db->prepare('UPDATE secret_santa_assignments SET recipient_user_id = :r, santa_revealed_at = NULL WHERE id = :id')
+                   ->execute(['r' => $theirRecipient, 'id' => $asRecipient['id']]);
+                $db->prepare('DELETE FROM secret_santa_history WHERE event_year = :y AND santa_user_id = :o AND recipient_user_id = :r')
+                   ->execute(['y' => $year, 'o' => $leavingId, 'r' => $theirRecipient]);
+                $db->prepare('UPDATE secret_santa_history SET recipient_user_id = :r WHERE event_year = :y AND santa_user_id = :s AND recipient_user_id = :o')
+                   ->execute(['r' => $theirRecipient, 'y' => $year, 's' => $theirSanta, 'o' => $leavingId]);
+            }
+
+            $db->prepare('UPDATE secret_santa_participants SET opted_in = 0, opted_out_at = NOW() WHERE event_id = :e AND user_id = :u')
+               ->execute(['e' => $eventId, 'u' => $leavingId]);
+            $db->prepare('DELETE FROM secret_santa_fixed_pairs WHERE event_id = :e AND (santa_user_id = :u1 OR recipient_user_id = :u2)')
+               ->execute(['e' => $eventId, 'u1' => $leavingId, 'u2' => $leavingId]);
+            $db->commit();
+        } catch (\Throwable $e) {
+            $db->rollBack();
+            throw $e;
+        }
+
+        return ['changed_santa_id' => $theirSanta, 'replacement_id' => $replacementId];
+    }
 }

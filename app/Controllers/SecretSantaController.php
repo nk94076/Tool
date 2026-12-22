@@ -298,6 +298,8 @@ final class SecretSantaController extends Controller
             'notJoined' => (new SecretSantaParticipant())->notJoined((int) $event['id']),
             'fixedPairs' => $isSuperAdmin ? (new \App\Models\SecretSantaFixedPair())->forEvent((int) $event['id']) : [],
             'currentPairs' => $isSuperAdmin ? (new SecretSantaAssignment())->pairMap((int) $event['id']) : [],
+            'matchedUsers' => $isSuperAdmin ? (new SecretSantaAssignment())->matchedUsers((int) $event['id']) : [],
+            'outsideMatching' => $isSuperAdmin ? (new SecretSantaAssignment())->activeUsersOutsideMatching((int) $event['id']) : [],
         ]);
     }
 
@@ -407,6 +409,45 @@ final class SecretSantaController extends Controller
         NotificationService::notifyMany($participantIds, 'secret_santa_matched', 'Secret Santa matching has been updated!', 'Open Secret Santa and press Reveal to see your recipient.', '/secret-santa');
 
         set_flash('success', 'Matching redone with the fixed pairs. Participants have to press Reveal again.');
+        $this->redirect($back);
+    }
+
+    public function adminReplaceParticipant(array $params): void
+    {
+        $this->requireLogin();
+        $this->verifyCsrf();
+        $event = $this->findEventOr404((int) $params['id']);
+        $back = '/admin/secret-santa/' . $event['id'] . '/participants#replace-participant';
+        if ($event['status'] !== 'matched') {
+            set_flash('error', 'People can only be replaced after matching and before the event is completed.');
+            $this->redirect($back);
+        }
+
+        $leavingId = (int) $this->input('leaving_user_id', 0);
+        $replacementRaw = (string) $this->input('replacement_user_id', '');
+        $replacementId = $replacementRaw === '' || $replacementRaw === 'none' ? null : (int) $replacementRaw;
+
+        $userModel = new User();
+        $leaving = $userModel->find($leavingId);
+        try {
+            $result = (new SecretSantaService())->replaceParticipant($event, $leavingId, $replacementId);
+        } catch (\RuntimeException $e) {
+            set_flash('error', $e->getMessage());
+            $this->redirect($back);
+        }
+
+        $replacement = $replacementId ? $userModel->find($replacementId) : null;
+        AuditService::log('secret_santa.participant_replaced', $leavingId, 'event', (string) $event['id'], $replacementId ? (string) $replacementId : 'removed');
+
+        // The Santa of the person who left now has a different recipient.
+        NotificationService::notify($result['changed_santa_id'], 'secret_santa_matched', 'Your Secret Santa recipient has changed', 'Open Secret Santa and press Reveal to see who you are gifting now.', '/secret-santa');
+        if ($replacementId) {
+            NotificationService::notify($replacementId, 'secret_santa_matched', "You're in {$event['name']}! 🎁", 'Open Secret Santa and press Reveal to see who you will be gifting.', '/secret-santa');
+        }
+
+        set_flash('success', $replacement
+            ? "{$replacement['full_name']} has taken {$leaving['full_name']}'s place in the matching. Both people whose match changed have been notified to reveal again."
+            : "{$leaving['full_name']} has been removed and their Santa now gifts their recipient instead. That Santa has been notified to reveal again.");
         $this->redirect($back);
     }
 

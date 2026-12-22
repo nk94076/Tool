@@ -129,6 +129,7 @@ $router->post('/admin/secret-santa/{id}/opt-in-all', 'SecretSantaController@admi
 $router->post('/admin/secret-santa/{id}/delete', 'SecretSantaController@adminDelete', $perm('secret_santa.manage'));
 $router->post('/admin/secret-santa/{id}/fixed-pairs', 'SecretSantaController@adminAddFixedPair', $superAdmin);
 $router->post('/admin/secret-santa/{id}/fixed-pairs/{pairId}/delete', 'SecretSantaController@adminRemoveFixedPair', $superAdmin);
+$router->post('/admin/secret-santa/{id}/replace-participant', 'SecretSantaController@adminReplaceParticipant', $superAdmin);
 $router->post('/admin/secret-santa/{id}/regenerate-matching', 'SecretSantaController@adminRegenerateMatching', $superAdmin);
 $router->get('/admin/secret-santa/{id}/reveal', 'SecretSantaController@adminEmergencyRevealForm', $superAdmin);
 $router->post('/admin/secret-santa/{id}/reveal', 'SecretSantaController@adminEmergencyReveal', $superAdmin);
