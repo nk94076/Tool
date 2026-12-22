@@ -300,6 +300,7 @@ final class SecretSantaController extends Controller
             'currentPairs' => $isSuperAdmin ? (new SecretSantaAssignment())->pairMap((int) $event['id']) : [],
             'matchedUsers' => $isSuperAdmin ? (new SecretSantaAssignment())->matchedUsers((int) $event['id']) : [],
             'outsideMatching' => $isSuperAdmin ? (new SecretSantaAssignment())->activeUsersOutsideMatching((int) $event['id']) : [],
+            'lastChange' => $isSuperAdmin && $event['status'] === 'matched' ? $this->describeChange((new SecretSantaService())->lastChange($event)) : null,
         ]);
     }
 
@@ -449,6 +450,83 @@ final class SecretSantaController extends Controller
             ? "{$replacement['full_name']} has taken {$leaving['full_name']}'s place in the matching. Both people whose match changed have been notified to reveal again."
             : "{$leaving['full_name']} has been removed and their Santa now gifts their recipient instead. That Santa has been notified to reveal again.");
         $this->redirect($back);
+    }
+
+    public function adminUndoChange(array $params): void
+    {
+        $this->requireLogin();
+        $this->verifyCsrf();
+        $event = $this->findEventOr404((int) $params['id']);
+        $back = '/admin/secret-santa/' . $event['id'] . '/participants#replace-participant';
+        if ($event['status'] !== 'matched') {
+            set_flash('error', 'Changes can only be undone while the event is matched.');
+            $this->redirect($back);
+        }
+        try {
+            $change = (new SecretSantaService())->undoLastChange($event);
+        } catch (\RuntimeException $e) {
+            set_flash('error', $e->getMessage());
+            $this->redirect($back);
+        }
+        $desc = $this->describeChange($change);
+        AuditService::log('secret_santa.change_undone', null, 'event', (string) $event['id'], $desc['text']);
+        foreach ($desc['notify'] as $uid) {
+            NotificationService::notify($uid, 'secret_santa_matched', 'Your Secret Santa recipient has changed', 'Open Secret Santa and press Reveal to see who you are gifting now.', '/secret-santa');
+        }
+        set_flash('success', 'Undone: ' . $desc['text'] . '. The matching is back to how it was before that change.');
+        $this->redirect($back);
+    }
+
+    public function adminSwapRecipients(array $params): void
+    {
+        $this->requireLogin();
+        $this->verifyCsrf();
+        $event = $this->findEventOr404((int) $params['id']);
+        $back = '/admin/secret-santa/' . $event['id'] . '/participants#replace-participant';
+        if ($event['status'] !== 'matched') {
+            set_flash('error', 'Recipients can only be swapped while the event is matched.');
+            $this->redirect($back);
+        }
+        $a = (int) $this->input('santa_a', 0);
+        $b = (int) $this->input('santa_b', 0);
+        try {
+            (new SecretSantaService())->swapRecipients($event, $a, $b);
+        } catch (\RuntimeException $e) {
+            set_flash('error', $e->getMessage());
+            $this->redirect($back);
+        }
+        AuditService::log('secret_santa.recipients_swapped', null, 'event', (string) $event['id'], "$a<->$b");
+        foreach ([$a, $b] as $uid) {
+            NotificationService::notify($uid, 'secret_santa_matched', 'Your Secret Santa recipient has changed', 'Open Secret Santa and press Reveal to see who you are gifting now.', '/secret-santa');
+        }
+        $users = new User();
+        set_flash('success', 'Recipients swapped between ' . ($users->find($a)['full_name'] ?? '?') . ' and ' . ($users->find($b)['full_name'] ?? '?') . '. Both have been asked to Reveal again.');
+        $this->redirect($back);
+    }
+
+    /** Human-readable summary of a change-log row, plus who to notify on undo. */
+    private function describeChange(?array $c): ?array
+    {
+        if (!$c) {
+            return null;
+        }
+        $users = new User();
+        $name = fn($id) => $id ? ($users->find((int) $id)['full_name'] ?? 'someone') : 'someone';
+        $when = format_date($c['created_at'], 'd M, h:i A');
+        switch ($c['action']) {
+            case 'replace':
+                $text = $name($c['leaving_user_id']) . ' was replaced by ' . $name($c['replacement_user_id']);
+                $notify = [(int) $c['santa_user_id'], (int) $c['leaving_user_id']];
+                break;
+            case 'remove':
+                $text = $name($c['leaving_user_id']) . ' was removed (' . $name($c['santa_user_id']) . ' was moved to ' . $name($c['recipient_user_id']) . ')';
+                $notify = [(int) $c['santa_user_id'], (int) $c['leaving_user_id']];
+                break;
+            default:
+                $text = 'Recipients of ' . $name($c['leaving_user_id']) . ' and ' . $name($c['replacement_user_id']) . ' were swapped';
+                $notify = [(int) $c['leaving_user_id'], (int) $c['replacement_user_id']];
+        }
+        return ['text' => $text, 'when' => $when, 'notify' => array_values(array_unique(array_filter($notify)))];
     }
 
     private function findEventOr404(int $id): array
