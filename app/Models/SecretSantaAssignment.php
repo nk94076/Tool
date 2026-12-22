@@ -147,4 +147,30 @@ final class SecretSantaAssignment extends Model
         }
         return $map;
     }
+
+    /** Active employees who are not in this event's matching at all. */
+    public function activeUsersOutsideMatching(int $eventId): array
+    {
+        $stmt = $this->db()->prepare(
+            "SELECT u.id, u.full_name FROM users u
+             WHERE u.status = 'active' AND u.deleted_at IS NULL
+               AND u.id NOT IN (SELECT santa_user_id FROM secret_santa_assignments WHERE event_id = :e1)
+               AND u.id NOT IN (SELECT recipient_user_id FROM secret_santa_assignments WHERE event_id = :e2)
+             ORDER BY u.full_name"
+        );
+        $stmt->execute(['e1' => $eventId, 'e2' => $eventId]);
+        return $stmt->fetchAll();
+    }
+
+    /** People in this event's matching, for admin pickers. */
+    public function matchedUsers(int $eventId): array
+    {
+        $stmt = $this->db()->prepare(
+            "SELECT u.id, u.full_name FROM secret_santa_assignments a
+             INNER JOIN users u ON u.id = a.santa_user_id
+             WHERE a.event_id = :e ORDER BY u.full_name"
+        );
+        $stmt->execute(['e' => $eventId]);
+        return $stmt->fetchAll();
+    }
 }

@@ -155,6 +155,39 @@ $optedOut = $notJoined['opted_out'] ?? [];
   </div>
 <?php endif; ?>
 
+<?php if ($isSuperAdmin && $event['status'] === 'matched' && !empty($matchedUsers)): ?>
+  <div class="card mb-3" id="replace-participant">
+    <div class="card-head-x">
+      <span><i class="bi bi-arrow-left-right text-primary"></i> Replace a Participant <span class="badge text-bg-light border ms-1">Super Admin only</span></span>
+    </div>
+    <div class="card-body-x p-3">
+      <p class="small text-muted mb-3">Someone can't take part after all? Put another employee in their place. The newcomer gifts whoever they were gifting, and their Santa now gifts the newcomer. Nobody else's match changes. Their Santa and the newcomer are asked to press Reveal again.</p>
+      <form method="post" action="/admin/secret-santa/<?= $event['id'] ?>/replace-participant" class="row g-2 align-items-end"
+            onsubmit="return confirm('Change the matching for this person? Messages that were sent to them will be deleted.');">
+        <?= $csrfField ?>
+        <div class="col-md-5">
+          <label class="form-label small mb-1">Not taking part</label>
+          <select name="leaving_user_id" class="form-select form-select-sm" required>
+            <option value="">Choose who is dropping out</option>
+            <?php foreach ($matchedUsers as $u): ?><option value="<?= (int) $u['id'] ?>"><?= e($u['full_name']) ?></option><?php endforeach; ?>
+          </select>
+        </div>
+        <div class="col-md-5">
+          <label class="form-label small mb-1">Replace with</label>
+          <select name="replacement_user_id" class="form-select form-select-sm" required>
+            <option value="">Choose the new person</option>
+            <?php foreach ($outsideMatching as $u): ?><option value="<?= (int) $u['id'] ?>"><?= e($u['full_name']) ?></option><?php endforeach; ?>
+            <option value="none">Nobody (just remove them)</option>
+          </select>
+        </div>
+        <div class="col-md-2 d-grid">
+          <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-arrow-left-right me-1"></i>Replace</button>
+        </div>
+      </form>
+    </div>
+  </div>
+<?php endif; ?>
+
 <?php if (empty($participants)): ?>
   <div class="card">
     <div class="empty-state-lg">
