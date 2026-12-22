@@ -799,3 +799,5 @@ a:hover { color: var(--brand-dark); }
   .table-responsive > .table { width: max-content; min-width: 100%; }
   .table-responsive > .table td, .table-responsive > .table th { max-width: 240px; white-space: normal; }
 }
+
+.undo-change-box { display:flex; gap:.75rem; align-items:center; justify-content:space-between; flex-wrap:wrap; padding:.7rem .85rem; border-radius:10px; background:var(--amber-tint); border:1px solid rgba(217,119,6,.25); }

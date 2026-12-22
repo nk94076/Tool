@@ -163,6 +163,18 @@ $optedOut = $notJoined['opted_out'] ?? [];
     <div class="card-body-x p-3">
       <p class="small text-muted mb-3">Someone can't take part after all? Put another employee in their place. The newcomer gifts whoever they were gifting, and their Santa now gifts the newcomer. Nobody else's match changes. Their Santa and the newcomer are asked to press Reveal again.</p>
       <p class="small text-muted mb-3"><i class="bi bi-info-circle me-1"></i>The new person's name isn't in the list? Then they are already in the matching. Choose <strong>Nobody</strong>: the leaver is removed and their Santa takes over the person the leaver was gifting.</p>
+      <?php if (!empty($lastChange)): ?>
+        <div class="undo-change-box mb-3">
+          <div class="small">
+            <div class="fw-semibold"><i class="bi bi-clock-history me-1"></i>Last change (<?= e($lastChange['when']) ?>)</div>
+            <div class="text-muted"><?= e($lastChange['text']) ?>.</div>
+          </div>
+          <form method="post" action="/admin/secret-santa/<?= $event['id'] ?>/undo-change" class="m-0" onsubmit="return confirm('Undo this change and put the matching back the way it was before it?');">
+            <?= $csrfField ?>
+            <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap"><i class="bi bi-arrow-counterclockwise me-1"></i>Undo this change</button>
+          </form>
+        </div>
+      <?php endif; ?>
       <form method="post" action="/admin/secret-santa/<?= $event['id'] ?>/replace-participant" class="row g-2 align-items-end"
             onsubmit="return confirm('Change the matching for this person? Messages that were sent to them will be deleted.');">
         <?= $csrfField ?>
@@ -183,6 +195,31 @@ $optedOut = $notJoined['opted_out'] ?? [];
         </div>
         <div class="col-md-2 d-grid">
           <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-arrow-left-right me-1"></i>Replace</button>
+        </div>
+      </form>
+
+      <hr class="my-3">
+      <div class="fw-semibold small mb-1"><i class="bi bi-shuffle me-1"></i>Swap recipients</div>
+      <p class="small text-muted mb-2">Exchange who two Santas are gifting. Use Emergency Reveal to see the current matching first.</p>
+      <form method="post" action="/admin/secret-santa/<?= $event['id'] ?>/swap-recipients" class="row g-2 align-items-end"
+            onsubmit="return confirm('Swap the recipients of these two Santas? Messages they already sent will be deleted.');">
+        <?= $csrfField ?>
+        <div class="col-md-5">
+          <label class="form-label small mb-1">Santa 1</label>
+          <select name="santa_a" class="form-select form-select-sm" required>
+            <option value="">Choose a Santa</option>
+            <?php foreach ($matchedUsers as $u): ?><option value="<?= (int) $u['id'] ?>"><?= e($u['full_name']) ?></option><?php endforeach; ?>
+          </select>
+        </div>
+        <div class="col-md-5">
+          <label class="form-label small mb-1">Santa 2</label>
+          <select name="santa_b" class="form-select form-select-sm" required>
+            <option value="">Choose a Santa</option>
+            <?php foreach ($matchedUsers as $u): ?><option value="<?= (int) $u['id'] ?>"><?= e($u['full_name']) ?></option><?php endforeach; ?>
+          </select>
+        </div>
+        <div class="col-md-2 d-grid">
+          <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-shuffle me-1"></i>Swap</button>
         </div>
       </form>
     </div>

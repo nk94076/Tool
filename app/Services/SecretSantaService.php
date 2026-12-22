@@ -155,7 +155,7 @@ final class SecretSantaService
      *
      * @return array{changed_santa_id:int, replacement_id:?int}
      */
-    public function replaceParticipant(array $event, int $leavingId, ?int $replacementId): array
+    public function replaceParticipant(array $event, int $leavingId, ?int $replacementId, bool $log = true): array
     {
         $db = \App\Core\Database::connection();
         $eventId = (int) $event['id'];
@@ -220,6 +220,9 @@ final class SecretSantaService
                ->execute(['e' => $eventId, 'u' => $leavingId]);
             $db->prepare('DELETE FROM secret_santa_fixed_pairs WHERE event_id = :e AND (santa_user_id = :u1 OR recipient_user_id = :u2)')
                ->execute(['e' => $eventId, 'u1' => $leavingId, 'u2' => $leavingId]);
+            if ($log) {
+                $this->logChange($eventId, $replacementId !== null ? 'replace' : 'remove', $leavingId, $replacementId, $theirSanta, $theirRecipient);
+            }
             $db->commit();
         } catch (\Throwable $e) {
             $db->rollBack();
@@ -227,5 +230,195 @@ final class SecretSantaService
         }
 
         return ['changed_santa_id' => $theirSanta, 'replacement_id' => $replacementId];
+    }
+
+    /**
+     * Swap the recipients of two Santas. Messages they sent were meant for
+     * their old recipients, so those go, and both have to Reveal again.
+     */
+    public function swapRecipients(array $event, int $santaA, int $santaB, bool $log = true): void
+    {
+        $db = \App\Core\Database::connection();
+        $eventId = (int) $event['id'];
+        $year = (int) $event['event_year'];
+        if ($santaA === $santaB) {
+            throw new \RuntimeException('Pick two different people to swap.');
+        }
+        $rowFor = function (int $santa) use ($db, $eventId) {
+            $stmt = $db->prepare('SELECT * FROM secret_santa_assignments WHERE event_id = :e AND santa_user_id = :s');
+            $stmt->execute(['e' => $eventId, 's' => $santa]);
+            return $stmt->fetch() ?: null;
+        };
+        $a = $rowFor($santaA);
+        $b = $rowFor($santaB);
+        if (!$a || !$b) {
+            throw new \RuntimeException('Both people must be Santas in this matching.');
+        }
+        $ra = (int) $a['recipient_user_id'];
+        $rb = (int) $b['recipient_user_id'];
+        if ($rb === $santaA || $ra === $santaB) {
+            throw new \RuntimeException('Swapping these two would make one of them gift themselves. Pick a different pair.');
+        }
+
+        $db->beginTransaction();
+        try {
+            // Deleting the rows also removes their messages (ON DELETE CASCADE).
+            $db->prepare('DELETE FROM secret_santa_assignments WHERE id IN (:a, :b)')->execute(['a' => $a['id'], 'b' => $b['id']]);
+            $ins = $db->prepare('INSERT INTO secret_santa_assignments (event_id, santa_user_id, recipient_user_id) VALUES (:e, :s, :r)');
+            $ins->execute(['e' => $eventId, 's' => $santaA, 'r' => $rb]);
+            $ins->execute(['e' => $eventId, 's' => $santaB, 'r' => $ra]);
+            $upd = $db->prepare('UPDATE secret_santa_history SET recipient_user_id = :n WHERE event_year = :y AND santa_user_id = :s AND recipient_user_id = :o');
+            $upd->execute(['n' => $rb, 'y' => $year, 's' => $santaA, 'o' => $ra]);
+            $upd->execute(['n' => $ra, 'y' => $year, 's' => $santaB, 'o' => $rb]);
+            if ($log) {
+                $this->logChange($eventId, 'swap', $santaA, $santaB, null, null);
+            }
+            $db->commit();
+        } catch (\Throwable $e) {
+            $db->rollBack();
+            throw $e;
+        }
+    }
+
+    /**
+     * The most recent manual change that can still be undone. Replacements
+     * made before the change log existed are recovered from the audit log
+     * (and the "recipient has changed" notification that named the Santa).
+     */
+    public function lastChange(array $event): ?array
+    {
+        $db = \App\Core\Database::connection();
+        $stmt = $db->prepare('SELECT * FROM secret_santa_change_log WHERE event_id = :e AND undone_at IS NULL ORDER BY id DESC LIMIT 1');
+        $stmt->execute(['e' => $event['id']]);
+        $row = $stmt->fetch();
+        if ($row) {
+            return $row;
+        }
+        return $this->recoverLegacyChange($event);
+    }
+
+    private function recoverLegacyChange(array $event): ?array
+    {
+        $db = \App\Core\Database::connection();
+        $stmt = $db->prepare(
+            "SELECT * FROM audit_logs WHERE action = 'secret_santa.participant_replaced' AND old_value = :e
+               AND id NOT IN (SELECT source_audit_id FROM secret_santa_change_log WHERE source_audit_id IS NOT NULL)
+               -- only changes made before the change log existed; later ones are logged there already
+               AND created_at < COALESCE((SELECT MIN(created_at) FROM secret_santa_change_log WHERE source_audit_id IS NULL), '9999-12-31')
+             ORDER BY id DESC LIMIT 1"
+        );
+        $stmt->execute(['e' => (string) $event['id']]);
+        $audit = $stmt->fetch();
+        if (!$audit) {
+            return null;
+        }
+        $leaving = (int) $audit['subject_user_id'];
+        $replacement = ctype_digit((string) $audit['new_value']) ? (int) $audit['new_value'] : null;
+
+        $stmt = $db->prepare(
+            "SELECT user_id FROM notifications WHERE title = 'Your Secret Santa recipient has changed'
+               AND created_at BETWEEN :t1 AND (:t2 + INTERVAL 2 MINUTE)
+             ORDER BY id ASC LIMIT 1"
+        );
+        $stmt->execute(['t1' => $audit['created_at'], 't2' => $audit['created_at']]);
+        $santa = $stmt->fetchColumn();
+        if ($santa === false) {
+            return null;
+        }
+        $santa = (int) $santa;
+        $recipientOf = function (int $u) use ($db, $event) {
+            $s = $db->prepare('SELECT recipient_user_id FROM secret_santa_assignments WHERE event_id = :e AND santa_user_id = :u');
+            $s->execute(['e' => $event['id'], 'u' => $u]);
+            $r = $s->fetchColumn();
+            return $r === false ? null : (int) $r;
+        };
+        $recipient = $replacement !== null ? $recipientOf($replacement) : $recipientOf($santa);
+        if ($recipient === null) {
+            return null;
+        }
+
+        $ins = $db->prepare(
+            'INSERT INTO secret_santa_change_log (event_id, action, leaving_user_id, replacement_user_id, santa_user_id, recipient_user_id, source_audit_id, created_by, created_at)
+             VALUES (:e, :a, :l, :r, :s, :y, :src, :by, :at)'
+        );
+        $ins->execute([
+            'e' => $event['id'], 'a' => $replacement !== null ? 'replace' : 'remove', 'l' => $leaving, 'r' => $replacement,
+            's' => $santa, 'y' => $recipient, 'src' => $audit['id'], 'by' => $audit['actor_user_id'], 'at' => $audit['created_at'],
+        ]);
+        $stmt = $db->prepare('SELECT * FROM secret_santa_change_log WHERE id = :id');
+        $stmt->execute(['id' => $db->lastInsertId()]);
+        return $stmt->fetch() ?: null;
+    }
+
+    /** Reverse the most recent change. @return array the change that was undone */
+    public function undoLastChange(array $event): array
+    {
+        $change = $this->lastChange($event);
+        if (!$change) {
+            throw new \RuntimeException('There is no change to undo.');
+        }
+        $db = \App\Core\Database::connection();
+        $eventId = (int) $event['id'];
+        $year = (int) $event['event_year'];
+        $leaving = (int) $change['leaving_user_id'];
+
+        switch ($change['action']) {
+            case 'replace':
+                // The newcomer steps out and the original person steps back in.
+                $this->replaceParticipant($event, (int) $change['replacement_user_id'], $leaving, false);
+                break;
+
+            case 'remove':
+                $santa = (int) $change['santa_user_id'];
+                $recipient = (int) $change['recipient_user_id'];
+                $stmt = $db->prepare('SELECT * FROM secret_santa_assignments WHERE event_id = :e AND santa_user_id = :s AND recipient_user_id = :r');
+                $stmt->execute(['e' => $eventId, 's' => $santa, 'r' => $recipient]);
+                $row = $stmt->fetch();
+                $stmt = $db->prepare('SELECT COUNT(*) FROM secret_santa_assignments WHERE event_id = :e AND (santa_user_id = :u1 OR recipient_user_id = :u2)');
+                $stmt->execute(['e' => $eventId, 'u1' => $leaving, 'u2' => $leaving]);
+                if (!$row || (int) $stmt->fetchColumn() > 0) {
+                    throw new \RuntimeException('The matching has changed since then, so this can no longer be undone automatically. Use Swap to fix it.');
+                }
+                $db->beginTransaction();
+                try {
+                    $db->prepare('DELETE FROM secret_santa_messages WHERE assignment_id = :a')->execute(['a' => $row['id']]);
+                    $db->prepare('UPDATE secret_santa_assignments SET recipient_user_id = :l, santa_revealed_at = NULL WHERE id = :id')
+                       ->execute(['l' => $leaving, 'id' => $row['id']]);
+                    $db->prepare('INSERT INTO secret_santa_assignments (event_id, santa_user_id, recipient_user_id) VALUES (:e, :l, :r)')
+                       ->execute(['e' => $eventId, 'l' => $leaving, 'r' => $recipient]);
+                    $db->prepare('UPDATE secret_santa_history SET recipient_user_id = :l WHERE event_year = :y AND santa_user_id = :s AND recipient_user_id = :r')
+                       ->execute(['l' => $leaving, 'y' => $year, 's' => $santa, 'r' => $recipient]);
+                    $db->prepare('INSERT INTO secret_santa_history (event_year, santa_user_id, recipient_user_id) VALUES (:y, :l, :r)')
+                       ->execute(['y' => $year, 'l' => $leaving, 'r' => $recipient]);
+                    $db->prepare(
+                        "INSERT INTO secret_santa_participants (event_id, user_id, opted_in, opted_in_at) VALUES (:e, :u, 1, NOW())
+                         ON DUPLICATE KEY UPDATE opted_in = 1, opted_in_at = NOW(), opted_out_at = NULL"
+                    )->execute(['e' => $eventId, 'u' => $leaving]);
+                    $db->commit();
+                } catch (\Throwable $e) {
+                    $db->rollBack();
+                    throw $e;
+                }
+                break;
+
+            case 'swap':
+                $this->swapRecipients($event, $leaving, (int) $change['replacement_user_id'], false);
+                break;
+
+            default:
+                throw new \RuntimeException('Unknown change type.');
+        }
+
+        $db->prepare('UPDATE secret_santa_change_log SET undone_at = NOW(), undone_by = :by WHERE id = :id')
+           ->execute(['by' => \App\Core\Auth::id(), 'id' => $change['id']]);
+        return $change;
+    }
+
+    private function logChange(int $eventId, string $action, ?int $leaving, ?int $replacement, ?int $santa, ?int $recipient): void
+    {
+        \App\Core\Database::connection()->prepare(
+            'INSERT INTO secret_santa_change_log (event_id, action, leaving_user_id, replacement_user_id, santa_user_id, recipient_user_id, created_by)
+             VALUES (:e, :a, :l, :r, :s, :y, :by)'
+        )->execute(['e' => $eventId, 'a' => $action, 'l' => $leaving, 'r' => $replacement, 's' => $santa, 'y' => $recipient, 'by' => \App\Core\Auth::id()]);
     }
 }
