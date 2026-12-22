@@ -162,6 +162,7 @@ $optedOut = $notJoined['opted_out'] ?? [];
     </div>
     <div class="card-body-x p-3">
       <p class="small text-muted mb-3">Someone can't take part after all? Put another employee in their place. The newcomer gifts whoever they were gifting, and their Santa now gifts the newcomer. Nobody else's match changes. Their Santa and the newcomer are asked to press Reveal again.</p>
+      <p class="small text-muted mb-3"><i class="bi bi-info-circle me-1"></i>The new person's name isn't in the list? Then they are already in the matching. Choose <strong>Nobody</strong>: the leaver is removed and their Santa takes over the person the leaver was gifting.</p>
       <form method="post" action="/admin/secret-santa/<?= $event['id'] ?>/replace-participant" class="row g-2 align-items-end"
             onsubmit="return confirm('Change the matching for this person? Messages that were sent to them will be deleted.');">
         <?= $csrfField ?>
@@ -177,7 +178,7 @@ $optedOut = $notJoined['opted_out'] ?? [];
           <select name="replacement_user_id" class="form-select form-select-sm" required>
             <option value="">Choose the new person</option>
             <?php foreach ($outsideMatching as $u): ?><option value="<?= (int) $u['id'] ?>"><?= e($u['full_name']) ?></option><?php endforeach; ?>
-            <option value="none">Nobody (just remove them)</option>
+            <option value="none">Nobody: their Santa gifts their recipient instead</option>
           </select>
         </div>
         <div class="col-md-2 d-grid">
